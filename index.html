@@ -2580,6 +2580,7 @@ function quizSetup(){
   const sel0=$('#qParent',w);
   const draw=()=>{$('#qWho',w).innerHTML=kidsOf(sel0.value).map(c=>`<label class="check"><input type="checkbox" checked value="${c.id}"> ${esc(fullName(c))}</label>`).join('')};
   const count=()=>{$('#qCount',w).textContent=`(${$$('#qWho input:checked',w).length} נבחרו)`};
+  sel0.onchange=()=>{draw();count()};$('#qWho',w).onchange=count;draw();count();
   $('#qCreate',w).onclick=async e=>{
     const chosen=$$('#qWho input:checked',w).map(i=>people[i.value]);
     if(chosen.length<2){toast('בחר לפחות 2 משתתפים.');return}
