@@ -2322,22 +2322,40 @@ function readDate(t){
   return d?`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`:null;
 }
 const norm=s=>String(s||'').replace(/[֑-ׇ]/g,'').replace(/["'`׳״\-.\s]/g,'').replace(/יי/g,'י').replace(/וו/g,'ו').toLowerCase();
+// שם מלא = נקודה. חלק משם כפול (שרה מתוך "שרה נחמה") = חצי נקודה
+const nameWords=s=>String(s||'').split(/[\s\-־]+/).map(norm).filter(Boolean);
+function nameScore(a,b){
+  if(!norm(a)||!norm(b))return 0;
+  if(norm(a)===norm(b))return 1;
+  const [few,many]=[nameWords(a),nameWords(b)].sort((x,y)=>x.length-y.length);
+  return few.length<many.length&&few.every(w=>many.includes(w))?.5:0;
+}
+// כל שם אמיתי נספר פעם אחת, וקודם משבצים את ההתאמות המלאות
+function matchNames(real,guess){
+  const used=new Set(),res=guess.map(()=>null);
+  [1,.5].forEach(level=>guess.forEach((g,gi)=>{
+    if(res[gi])return;
+    const i=real.findIndex((r,ix)=>!used.has(ix)&&nameScore(r,g)===level);
+    if(i>=0){used.add(i);res[gi]={i,score:level}}
+  }));
+  return res;
+}
+const uniqNames=a=>[...new Map(a.map(n=>[norm(n),n])).values()];
 function gradeFamily(truth,guess){
-  const real=truth.filter(c=>norm(c.first)),used=new Set(),hits=[];
+  const real=truth.filter(c=>norm(c.first)),tried=guess.filter(c=>norm(c.first));
   let points=0,max=0;
-  real.forEach(c=>max+=1+(c.gender!=='o')+!!readDate(c.birth)+!!norm(c.place)+!!norm(c.spouse)+new Set(grandList(c.grand).map(norm)).size);
-  guess.filter(c=>norm(c.first)).forEach(c=>{
-    const i=real.findIndex((r,ix)=>!used.has(ix)&&norm(r.first)===norm(c.first));
-    const h={c,name:i>=0,gender:false,birth:false,place:false,spouse:false,grand:0};
-    if(i>=0){const r=real[i];used.add(i);
+  real.forEach(c=>max+=1+(c.gender!=='o')+!!readDate(c.birth)+!!norm(c.place)+!!norm(c.spouse)+uniqNames(grandList(c.grand)).length);
+  const found=matchNames(real.map(c=>c.first),tried.map(c=>c.first));
+  const hits=tried.map((c,gi)=>{
+    const m=found[gi],h={c,name:m?m.score:0,gender:false,birth:false,place:false,spouse:0,grand:0};
+    if(m){const r=real[m.i];
       h.gender=r.gender!=='o'&&r.gender===c.gender;
       h.birth=!!readDate(r.birth)&&readDate(c.birth)===readDate(r.birth);
       h.place=!!norm(r.place)&&norm(r.place)===norm(c.place);
-      h.spouse=!!norm(r.spouse)&&norm(r.spouse)===norm(c.spouse);
-      const theirs=new Set(grandList(r.grand).map(norm));
-      h.grand=[...new Set(grandList(c.grand).map(norm))].filter(n=>theirs.has(n)).length;
-      points+=1+h.gender+h.birth+h.place+h.spouse+h.grand}
-    hits.push(h);
+      h.spouse=nameScore(r.spouse,c.spouse);
+      h.grand=matchNames(uniqNames(grandList(r.grand)),uniqNames(grandList(c.grand))).reduce((n,x)=>n+(x?x.score:0),0);
+      points+=h.name+h.gender+h.birth+h.place+h.spouse+h.grand}
+    return h;
   });
   return{points,max,hits};
 }
@@ -2369,7 +2387,7 @@ function resultsHTML(){
     return `<details class="qbox"><summary>הילדים של ${esc(s.name)} (${truth.length})</summary>
     <div class="qtruth">${truth.length?truth.map(c=>`<div>${fam(c)}</div>`).join(''):`<div>${esc(s.name)} לא מילא/ה את הילדים, ולכן הענף הזה לא נספר.</div>`}</div>
     ${truth.length?all.filter(o=>o.k!==s.k).map(o=>{const g=gradeFamily(truth,(Q.answers[o.k]||{})[s.k]||[]);
-      return `<div class="qguess"><b>${esc(o.name)}</b> · ${g.points}/${g.max}<div>${g.hits.map(h=>`<span class="${h.name?'yes':'no'}">${h.name?'✓':'✗'} ${esc(h.c.first)}${h.name?[h.gender&&'מין',h.birth&&'תאריך',h.place&&'מקום',h.spouse&&'בן/בת זוג',h.grand&&h.grand+' ילדים שלהם'].filter(Boolean).map(x=>' +'+x).join(''):''}</span>`).join('')||'<span>לא ניחש/ה</span>'}</div></div>`}).join(''):''}
+      return `<div class="qguess"><b>${esc(o.name)}</b> · ${g.points}/${g.max}<div>${g.hits.map(h=>`<span class="${h.name?'yes':'no'}">${h.name===1?'✓':h.name?'½':'✗'} ${esc(h.c.first)}${h.name?[h.gender&&'מין',h.birth&&'תאריך',h.place&&'מקום',h.spouse&&(h.spouse<1?'חצי שם בן/בת זוג':'בן/בת זוג'),h.grand&&h.grand+' מהילדים שלהם'].filter(Boolean).map(x=>' +'+x).join(''):''}</span>`).join('')||'<span>לא ניחש/ה</span>'}</div></div>`}).join(''):''}
     </details>`}).join('')}`;
 }
 async function loadAnswers(){
