@@ -430,6 +430,12 @@ body.gm .sec:has(.addgrid),body.gm .pn-actions.normal{display:none}
 #shBody .lnk>span:first-child{min-width:0;overflow-wrap:anywhere}
 #shBody .lnk.off b{text-decoration:line-through;opacity:.6}
 body.guest #btnShare,body.guest #btnSet,body.guest #tabGame{display:none}
+.mem{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;overflow-wrap:anywhere}
+.mem .notes{white-space:pre-wrap}
+.memfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--muted);margin-top:6px}
+.memfoot .memact{display:flex;gap:4px}
+#m-text{min-height:180px!important;height:auto!important}
+body.ro .memact{display:none!important}
 body.ro .add,body.ro .sec:has(.addgrid),body.ro .pn-actions.normal,body.ro .pn-photo .cam{display:none!important}
 /* nephews quiz */
 .quiz{position:fixed;inset:0;z-index:45;overflow:auto;background:var(--bg);padding:20px 14px}
@@ -1118,6 +1124,41 @@ function enhanceDate(inp,hint){
   setMode(S.settings.entry||'heb');
 }
 
+/* ---------- stories and memories ---------- */
+function memList(p){return p&&Array.isArray(p.memories)?p.memories.filter(m=>m&&/^[\w-]{1,40}$/.test(m.id)&&typeof m.text==='string'):[]}
+function memSection(p){
+  return `<div class="sec"><h3>סיפורים וזכרונות</h3>
+    ${memList(p).map(m=>`<div class="mem"><div class="notes">${esc(m.text)}</div><div class="memfoot"><small>${esc(m.by||'ללא שם')}${m.at?' · '+esc(hebFmt(new Date(m.at))):''}</small>
+      <span class="memact"><button class="icon-btn" data-act="mem" data-id="${p.id}" data-m="${m.id}" aria-label="עריכת הזיכרון">${ic('edit',14)}</button><button class="icon-btn" data-act="mem-del" data-id="${p.id}" data-m="${m.id}" aria-label="מחיקת הזיכרון">${ic('trash',14)}</button></span></div></div>`).join('')||'<div class="hint">עוד לא נכתבו זיכרונות.</div>'}
+    <button class="btn memact" data-act="mem" data-id="${p.id}">${ic('note')} הוסף זיכרון</button></div>`;
+}
+function memForm(pid,mid){
+  const person=P()[pid];if(!person)return;
+  const old=memList(person).find(m=>m.id===mid);
+  let author='';try{author=localStorage.getItem('shorashim.author')||''}catch{}
+  const w=modal(`<form id="mf" novalidate><div class="mh"><h2>${esc((old?'עריכת זיכרון: ':'זיכרון על ')+fullName(person))}</h2><button type="button" class="icon-btn" data-close aria-label="סגור">${ic('x')}</button></div>
+    <div class="mb"><div class="field"><label for="m-by">מי כותב?</label><input type="text" id="m-by" maxlength="60" value="${esc(old?old.by:author)}" autocomplete="off"></div>
+    <div class="field"><label for="m-text">הסיפור או הזיכרון</label><textarea id="m-text" maxlength="5000" rows="9">${esc(old?old.text:'')}</textarea></div></div>
+    <div class="mf"><span class="grow"></span><button type="button" class="btn" data-close>ביטול</button><button type="submit" class="btn primary">${ic('check')} שמירה</button></div></form>`,{fit:true});
+  $(old?'#m-text':'#m-by',w).focus();
+  $('#mf',w).addEventListener('submit',e=>{
+    e.preventDefault();
+    const text=$('#m-text',w).value.trim(),by=$('#m-by',w).value.trim(),target=P()[pid];
+    if(!text){$('#m-text',w).focus();return}
+    if(!target){closeModal();return}
+    try{localStorage.setItem('shorashim.author',by)}catch{}
+    const entry={id:old?old.id:uid(),by,text,at:old?old.at:Date.now()};
+    target.memories=old?memList(target).map(m=>m.id===old.id?entry:m):[...memList(target),entry];
+    closeModal();persist();renderAll();toast('הזיכרון נשמר.');
+  });
+}
+function memDelete(pid,mid){
+  confirmBox('למחוק את הזיכרון?','הטקסט יימחק מהאילן.','מחיקה',()=>{
+    const p=P()[pid];if(!p)return;
+    p.memories=memList(p).filter(m=>m.id!==mid);persist();renderAll();
+  });
+}
+
 /* ---------- panel ---------- */
 function relChips(label,arr){return arr.length?`<div class="lab">${label}</div>`+arr.map(x=>`<button data-act="goto" data-id="${x.id}">${esc(fullName(x))}</button>`).join(''):''}
 function renderPanel(){
@@ -1155,6 +1196,7 @@ function renderPanel(){
       ${nextTxt?`<div class="fact">${ic('bell')}<div><div class="k">הבא בתור</div><div class="v">${esc(nextTxt)}</div></div></div>`:''}</div>`:''}
     ${(parents.length||spouses.length||kids.length||sibs.length)?`<div class="sec"><h3>משפחה</h3><div class="rel">${relChips('הורים',parents)}${relChips(gw(p,'בת זוג','בן זוג','בני זוג'),spouses)}${relChips('אחים ואחיות',sibs)}${relChips('ילדים',kids)}</div></div>`:''}
     ${p.notes?`<div class="sec"><h3>הערות וסיפור</h3><div class="notes">${esc(p.notes)}</div></div>`:''}
+    ${!gameMode&&(p.dead||memList(p).length)?memSection(p):''}
     ${p.mute?`<div class="sec"><div class="hint">התזכורות לאדם זה כבויות.</div></div>`:''}
   </div>
   ${gameMode?(p.by&&p.by===G.id&&gameLive()?`<div class="pn-actions"><button class="btn primary" data-act="gedit" data-id="${p.id}">${ic('edit')} עריכה</button><button class="btn danger" data-act="gdel" data-id="${p.id}" aria-label="מחיקה" style="flex:0 0 auto">${ic('trash')}</button></div>`:''):''}<div class="pn-actions normal"><button class="btn primary" data-act="edit" data-id="${p.id}">${ic('edit')} עריכה</button>
@@ -1889,7 +1931,7 @@ async function saveEntry(key,entry){
 async function startGame(){
   if((($('#gmMode')||{value:'shared'}).value)==='shared'&&!(real&&Object.keys(real.people).length)){toast('מירוץ על העץ דורש עץ עם לפחות אדם אחד.');return}
   if(STANDALONE&&(!G.room||(G.cfg&&G.cfg.ownerId!==G.id))){G.room=Math.random().toString(36).slice(2,8)+Math.random().toString(36).slice(2,6);try{localStorage.setItem('shorashim.room',G.room)}catch{}}
-  const people=JSON.parse(JSON.stringify(real.people));Object.values(people).forEach(p=>{p.notes='';if(STANDALONE&&String(p.photo).startsWith('data:'))p.photo=''});
+  const people=JSON.parse(JSON.stringify(real.people));Object.values(people).forEach(p=>{p.notes='';delete p.memories;if(STANDALONE&&String(p.photo).startsWith('data:'))p.photo=''});
   const mode=($('#gmMode')||{value:'shared'}).value,mins=+($('#gmDur')||{value:30}).value,title=(($('#gmTitle')||{value:''}).value.trim())||'המשחק המשפחתי',now=Date.now(),gid='g'+now;
   let roster=[],toks=[];
   if(STANDALONE){
@@ -1909,7 +1951,7 @@ async function endGame(){
   try{await G.db.doc('gm/config').set(Object.assign({},G.cfg,{active:false,endedAt:Date.now()}));await pollGame(true);toast('המשחק הסתיים.')}catch{toast('לא הצלחתי לסיים את המשחק.')}
 }
 async function refreshTree(){
-  const people=JSON.parse(JSON.stringify(real.people));Object.values(people).forEach(p=>{p.notes='';if(STANDALONE&&String(p.photo).startsWith('data:'))p.photo=''});
+  const people=JSON.parse(JSON.stringify(real.people));Object.values(people).forEach(p=>{p.notes='';delete p.memories;if(STANDALONE&&String(p.photo).startsWith('data:'))p.photo=''});
   try{await G.db.doc('gm/tree').set({people,rootId:real.rootId,at:Date.now()});await pollGame(true);toast('העץ שבמשחק עודכן.')}catch{toast('לא הצלחתי לעדכן.')}
 }
 function mergeGame(){
@@ -1969,11 +2011,13 @@ document.addEventListener('click',e=>{
   const act=a.dataset.act,id=a.dataset.id;
   if(dragMoved&&a.closest('#viewport'))return;
   if(SH.guest&&act==='home')return;
-  if(SH.guest&&SH.role!=='edit'&&['add','add-kids','edit','del','photo'].includes(act))return;
+  if(SH.guest&&SH.role!=='edit'&&['add','add-kids','edit','del','photo','mem','mem-del'].includes(act))return;
   switch(act){
     case'add':e.stopPropagation();openForm({kind:a.dataset.kind,baseId:id});break;
     case'add-kids':e.stopPropagation();openKidsForm(id);break;
     case'edit':openForm({id});break;
+    case'mem':memForm(id,a.dataset.m);break;
+    case'mem-del':memDelete(id,a.dataset.m);break;
     case'del':{const p=P()[id];confirmBox(`למחוק את ${fullName(p)}?`,'הקשרים של האדם יוסרו. קרובים שהיו מחוברים לעץ רק דרכו יוצגו בנפרד.','מחיקה',()=>{
       undoSnap=JSON.stringify(payload());removePerson(id);persist();renderAll();
       toast(`${fullName(p)} נמחק/ה.`,{label:'ביטול',fn:()=>{S=normalize(JSON.parse(undoSnap));persist();renderAll()}});});break}
@@ -2097,6 +2141,8 @@ function cleanPerson(p,id){
   const ids=(a,n)=>(Array.isArray(a)?a:[]).filter(x=>typeof x==='string'&&ID_RE.test(x)).slice(0,n);
   const o={id,first:s(p.first,200),last:s(p.last,200),gender:['m','f','o'].includes(p.gender)?p.gender:'o',birth:d(p.birth),death:d(p.death),dead:!!p.dead,place:s(p.place,200),marriage:d(p.marriage),notes:s(p.notes,20000),photo:safeImg(p.photo),mute:!!p.mute,unknown:!!p.unknown,parents:ids(p.parents,2),spouses:ids(p.spouses,30)};
   if(['parent','spouse','child'].includes(p.ph))o.ph=p.ph;
+  const mem=memList(p).slice(0,100).map(m=>({id:m.id,by:s(m.by,60),text:s(m.text,5000),at:+m.at||0}));
+  if(mem.length)o.memories=mem; // רק כשיש, כדי שאנשים בלי זיכרונות לא ייחשבו כשינוי
   return o;
 }
 const sig=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}return(a>>>0).toString(36)+(b>>>0).toString(36)+s.length};
@@ -2118,9 +2164,12 @@ function buildChange(id){
   const c={id,set:{},add:{},del:{}};
   Object.keys(now).forEach(k=>{
     if(k==='parents'||k==='spouses'){const a=now[k].filter(x=>!was[k].includes(x)),d=was[k].filter(x=>!now[k].includes(x));if(a.length)c.add[k]=a;if(d.length)c.del[k]=d}
-    else if(k!=='id'&&now[k]!==was[k])c.set[k]=now[k];
+    else if(k!=='id'&&k!=='memories'&&now[k]!==was[k])c.set[k]=now[k];
   });
   if(was.ph&&!now.ph)c.set.ph='';
+  const before=memList(was),after=memList(now);
+  const put=after.filter(m=>{const o=before.find(x=>x.id===m.id);return !o||o.text!==m.text||o.by!==m.by}),gone=before.filter(m=>!after.some(x=>x.id===m.id)).map(m=>m.id);
+  if(put.length||gone.length)c.mem={put,del:gone};
   return c;
 }
 function applyChange(c){
@@ -2130,6 +2179,10 @@ function applyChange(c){
   const p=P()[c.id];if(!p)return;
   const n=Object.assign({},p,c.set||{});
   ['parents','spouses'].forEach(k=>{const del=(c.del&&c.del[k])||[];n[k]=[...new Set([...p[k].filter(x=>!del.includes(x)),...((c.add&&c.add[k])||[])])]});
+  if(c.mem){
+    const put=memList({memories:c.mem.put}),drop=[...(c.mem.del||[]),...put.map(m=>m.id)];
+    n.memories=[...memList(p).filter(m=>!drop.includes(m.id)),...put].sort((a,b)=>a.at-b.at);
+  }
   P()[c.id]=cleanPerson(n,c.id);
 }
 
@@ -2146,6 +2199,11 @@ async function pull(){
     const keepMine=SH.role!=='view'&&personSig(mine,i)!==SH.base[i];
     const pick=keepMine?mine:(mine&&theirs&&personSig(mine,i)===personSig(theirs,i)?mine:theirs&&cleanPerson(theirs,i));
     if(pick!==mine)changed=true;
+    // זיכרון שמישהו אחר הוסיף בינתיים לא נדרס
+    if(keepMine&&mine&&theirs){
+      const fresh=memList(theirs).filter(m=>!memList(mine).some(x=>x.id===m.id)&&!memList(SH.remote[i]).some(x=>x.id===m.id));
+      if(fresh.length){mine.memories=[...memList(mine),...fresh].sort((a,b)=>a.at-b.at);changed=true}
+    }
     if(pick)merged[i]=pick;
   });
   SH.remote=remote;SH.base={};Object.keys(remote).forEach(i=>SH.base[i]=personSig(remote[i],i));
@@ -2228,6 +2286,8 @@ function describeChanges(changes){
   const added=list.filter(c=>c.person),filled=list.filter(c=>c.set&&Object.keys(c.set).length),removed=list.filter(c=>c.remove);
   const part=(label,arr)=>{const names=arr.map(name).filter(Boolean),empty=arr.length-names.length;if(arr.length)out.push(`${label}: ${names.join(', ')}${empty?`${names.length?' ועוד ':''}${empty} כרטיסים ריקים`:''}`)};
   part('הוספה',added);part('עדכון',filled);part('מחיקה',removed);
+  // בעל האילן רואה את תוכן הזיכרון לפני שהוא מאשר
+  list.forEach(c=>{if(!c.mem)return;memList({memories:c.mem.put}).forEach(m=>out.push(`זיכרון על ${name(c)} מאת ${m.by||'ללא שם'}: "${m.text}"`));if((c.mem.del||[]).length)out.push(`מחיקת זיכרון על ${name(c)}`)});
   return out.join(' · ')||'שינוי בקשרים';
 }
 async function openShare(){
