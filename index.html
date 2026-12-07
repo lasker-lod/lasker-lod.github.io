@@ -461,6 +461,11 @@ body.ro .add,body.ro .sec:has(.addgrid),body.ro .pn-actions.normal,body.ro .pn-p
 .radd{display:flex;gap:4px}
 .radd input,.radd select{border:1px solid var(--line);background:var(--surface2);border-radius:9px;padding:4px 8px;width:120px}
 .rnew{margin-top:10px}
+.rgrand{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.qlist .qkid{border-bottom:1px solid var(--line);padding-bottom:8px}
+.qkid input[data-f=spouse]{grid-column:1/3}.qkid input[data-f=grand]{grid-column:3/-1}
+.qkid.rnew{display:flex;flex-wrap:wrap}.rnew input,.rnew select{flex:1 1 130px;width:auto}
+@media (max-width:640px){.qkid input[data-f=spouse],.qkid input[data-f=grand]{grid-column:1/-1}}
 #qWho{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
 .brand{cursor:pointer}
 .home{position:fixed;inset:0;z-index:40;overflow:auto;display:flex;padding:28px 18px;background:radial-gradient(800px 500px at 10% 0%,rgba(227,162,59,.35),transparent 70%),radial-gradient(900px 600px at 100% 100%,rgba(194,69,122,.45),transparent 70%),linear-gradient(135deg,#0B5E63 0%,#1D5FA6 55%,#5B3F8C 100%)}
@@ -2305,8 +2310,10 @@ const QKEY='shorashim.quiz';
 const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
 const sibs=()=>(Q.game&&Array.isArray(Q.game.siblings)?Q.game.siblings:[]).map((s,i)=>({k:String(i),name:str(s&&s.name,80)||'אח/ות '+(i+1)}));
 function cleanKids(a){
-  return (Array.isArray(a)?a:[]).slice(0,25).map(c=>({first:str(c&&c.first,60),gender:['m','f'].includes(c&&c.gender)?c.gender:'o',birth:str(c&&c.birth,30),place:str(c&&c.place,60)}));
+  return (Array.isArray(a)?a:[]).slice(0,25).map(c=>({first:str(c&&c.first,60),gender:['m','f'].includes(c&&c.gender)?c.gender:'o',birth:str(c&&c.birth,30),place:str(c&&c.place,60),spouse:str(c&&c.spouse,60),grand:str(c&&c.grand,600)}));
 }
+// שמות ילדי האחיין, מופרדים בפסיק
+const grandList=s=>String(s||'').split(/[,،;\n]+/).map(x=>x.trim()).filter(norm).slice(0,25);
 const kidsMap=m=>{const o={};sibs().forEach(s=>o[s.k]=cleanKids(m&&m[s.k]));return o};
 // תאריך לועזי או עברי, תמיד נשמר כלועזי
 function readDate(t){
@@ -2318,15 +2325,18 @@ const norm=s=>String(s||'').replace(/[֑-ׇ]/g,'').replace(/["'`׳״\-.\s]/g,'')
 function gradeFamily(truth,guess){
   const real=truth.filter(c=>norm(c.first)),used=new Set(),hits=[];
   let points=0,max=0;
-  real.forEach(c=>max+=1+(c.gender!=='o')+!!readDate(c.birth)+!!norm(c.place));
+  real.forEach(c=>max+=1+(c.gender!=='o')+!!readDate(c.birth)+!!norm(c.place)+!!norm(c.spouse)+new Set(grandList(c.grand).map(norm)).size);
   guess.filter(c=>norm(c.first)).forEach(c=>{
     const i=real.findIndex((r,ix)=>!used.has(ix)&&norm(r.first)===norm(c.first));
-    const h={c,name:i>=0,gender:false,birth:false,place:false};
+    const h={c,name:i>=0,gender:false,birth:false,place:false,spouse:false,grand:0};
     if(i>=0){const r=real[i];used.add(i);
       h.gender=r.gender!=='o'&&r.gender===c.gender;
       h.birth=!!readDate(r.birth)&&readDate(c.birth)===readDate(r.birth);
       h.place=!!norm(r.place)&&norm(r.place)===norm(c.place);
-      points+=1+h.gender+h.birth+h.place}
+      h.spouse=!!norm(r.spouse)&&norm(r.spouse)===norm(c.spouse);
+      const theirs=new Set(grandList(r.grand).map(norm));
+      h.grand=[...new Set(grandList(c.grand).map(norm))].filter(n=>theirs.has(n)).length;
+      points+=1+h.gender+h.birth+h.place+h.spouse+h.grand}
     hits.push(h);
   });
   return{points,max,hits};
@@ -2348,7 +2358,7 @@ function quizPage(html){
   return el;
 }
 function closeQuiz(){clearInterval(Q.timer);const el=$('#quiz');el.hidden=true;el.innerHTML='';el.onclick=el.oninput=el.onsubmit=null}
-const fam=c=>`${esc(c.first)}${c.gender==='m'?' (בן)':c.gender==='f'?' (בת)':''}${c.birth?' · '+esc(fmtDate(readDate(c.birth)||'')||c.birth):''}${c.place?' · '+esc(c.place):''}`;
+const fam=c=>`${esc(c.first)}${c.gender==='m'?' (בן)':c.gender==='f'?' (בת)':''}${c.birth?' · '+esc(fmtDate(readDate(c.birth)||'')||c.birth):''}${c.place?' · '+esc(c.place):''}${c.spouse?' · בן/בת זוג: '+esc(c.spouse):''}${grandList(c.grand).length?' · ילדים: '+esc(grandList(c.grand).join(', ')):''}`;
 function resultsHTML(){
   const sc=quizScores(),all=sibs(),top=sc[0]&&sc[0].points;
   const winners=top?sc.filter(s=>s.points===top):[];
@@ -2359,7 +2369,7 @@ function resultsHTML(){
     return `<details class="qbox"><summary>הילדים של ${esc(s.name)} (${truth.length})</summary>
     <div class="qtruth">${truth.length?truth.map(c=>`<div>${fam(c)}</div>`).join(''):`<div>${esc(s.name)} לא מילא/ה את הילדים, ולכן הענף הזה לא נספר.</div>`}</div>
     ${truth.length?all.filter(o=>o.k!==s.k).map(o=>{const g=gradeFamily(truth,(Q.answers[o.k]||{})[s.k]||[]);
-      return `<div class="qguess"><b>${esc(o.name)}</b> · ${g.points}/${g.max}<div>${g.hits.map(h=>`<span class="${h.name?'yes':'no'}">${h.name?'✓':'✗'} ${esc(h.c.first)}${h.name?[h.gender&&'מין',h.birth&&'תאריך',h.place&&'מקום'].filter(Boolean).map(x=>' +'+x).join(''):''}</span>`).join('')||'<span>לא ניחש/ה</span>'}</div></div>`}).join(''):''}
+      return `<div class="qguess"><b>${esc(o.name)}</b> · ${g.points}/${g.max}<div>${g.hits.map(h=>`<span class="${h.name?'yes':'no'}">${h.name?'✓':'✗'} ${esc(h.c.first)}${h.name?[h.gender&&'מין',h.birth&&'תאריך',h.place&&'מקום',h.spouse&&'בן/בת זוג',h.grand&&h.grand+' ילדים שלהם'].filter(Boolean).map(x=>' +'+x).join(''):''}</span>`).join('')||'<span>לא ניחש/ה</span>'}</div></div>`}).join(''):''}
     </details>`}).join('')}`;
 }
 async function loadAnswers(){
@@ -2374,7 +2384,9 @@ const kidRow=c=>`<div class="qkid">
   <select data-f="gender" aria-label="בן או בת"><option value="o">בן/בת?</option><option value="m" ${c.gender==='m'?'selected':''}>בן</option><option value="f" ${c.gender==='f'?'selected':''}>בת</option></select>
   <input type="text" data-f="birth" placeholder="תאריך לידה" maxlength="30" value="${esc(c.birth)}" aria-label="תאריך לידה" class="${c.birth&&!readDate(c.birth)?'bad':''}">
   <input type="text" data-f="place" placeholder="מקום לידה" maxlength="60" value="${esc(c.place)}" aria-label="מקום לידה">
-  <button type="button" class="icon-btn" data-q="rm" aria-label="הסרת ילד">${ic('trash',16)}</button></div>`;
+  <button type="button" class="icon-btn" data-q="rm" aria-label="הסרת ילד">${ic('trash',16)}</button>
+  <input type="text" data-f="spouse" placeholder="נשוי/אה? שם בן/בת הזוג" maxlength="60" value="${esc(c.spouse)}" aria-label="שם בן או בת הזוג">
+  <input type="text" data-f="grand" placeholder="הילדים שלהם: שמות עם פסיק ביניהם" maxlength="600" value="${esc(c.grand)}" aria-label="שמות הילדים שלהם"></div>`;
 function playerForm(){
   const me=sibs().find(s=>s.k===Q.k),others=sibs().filter(s=>s.k!==Q.k);
   const block=(s,own)=>{
@@ -2388,7 +2400,7 @@ function playerForm(){
     ${me?block(me,true):''}${others.map(s=>block(s,false)).join('')}
     <div class="qsave"><span id="qState">נשמר אוטומטית</span><button class="btn primary" data-q="save">${ic('check')} שמירה</button></div>`);
   const collect=d=>{
-    Q.mine[d.dataset.k]=$$('.qkid',d).map(r=>{const v=f=>$(`[data-f=${f}]`,r).value.trim();return{first:v('first'),gender:v('gender'),birth:v('birth'),place:v('place')}}).filter(c=>c.first||c.birth||c.place);
+    Q.mine[d.dataset.k]=$$('.qkid',d).map(r=>{const v=f=>$(`[data-f=${f}]`,r).value.trim();return{first:v('first'),gender:v('gender'),birth:v('birth'),place:v('place'),spouse:v('spouse'),grand:v('grand')}}).filter(c=>c.first||c.birth||c.place||c.spouse||c.grand);
     const n=Q.mine[d.dataset.k].filter(c=>c.first).length;$('[data-n]',d).textContent=n?n+' ילדים':'';
   };
   const later=()=>{Q.dirty=true;$('#qState').textContent='שומר…';clearTimeout(Q.saveT);Q.saveT=setTimeout(saveAnswers,900)};
@@ -2443,7 +2455,9 @@ async function startPlayer(id,token){
 }
 
 /* race mode: everyone sees everything, first to fill gets the point */
-const RF={first:'שם',gender:'בן/בת',birth:'תאריך לידה',place:'מקום לידה'};
+const RF={first:'שם',gender:'בן/בת',birth:'תאריך לידה',place:'מקום לידה',spouse:'שם בן/בת הזוג'};
+// לכל ילד של אחיין יש פרט משלו (g + קוד השם)
+const raceField=f=>!!RF[f]||/^g[a-z0-9]{1,30}$/.test(f);
 const R={items:{},last:''};
 const raceLive=()=>Object.values(R.items).filter(e=>!e.rejected&&(e.field==='first'||(R.items[`${e.k}_${e.kid}_first`]||{rejected:true}).rejected===false));
 const raceValue=e=>e.field==='gender'?(e.value==='m'?'בן':'בת'):e.field==='birth'?(fmtDate(e.value)||e.value):e.value;
@@ -2456,7 +2470,7 @@ async function racePull(){
   rows.forEach(r=>{
     if(!r.document)return;
     const d=dec(r.document);
-    if(!ID_RE.test(d._id)||!RF[d.field]||!ID_RE.test(String(d.kid)))return;
+    if(!ID_RE.test(d._id)||!raceField(String(d.field))||!ID_RE.test(String(d.kid)))return;
     const e={id:d._id,k:str(d.k,4),kid:d.kid,field:d.field,value:str(d.value,60),by:str(d.by,4),rejected:!!d.rejected,u:str(d.u,40)};
     const old=R.items[e.id];
     if(!old||old.u!==e.u){R.items[e.id]=e;changed=true}
@@ -2491,8 +2505,8 @@ function raceDraw(){
     const kids=live.filter(e=>e.k===s.k&&e.field==='first').sort((a,b)=>a.u.localeCompare(b.u));
     const chip=e=>`<span class="rchip"><b>${esc(raceValue(e))}</b> <small>${esc(who(e.by))}</small>${judge?`<button type="button" data-no="${e.id}" title="לא נכון" aria-label="לא נכון">✗</button>`:''}</span>`;
     return `<details class="qbox ${mine?'own':''}" data-k="${s.k}" ${mine||Q.open.has(s.k)?'open':''}><summary>${mine?'הילדים שלי (אתה השופט)':'הילדים של '+esc(s.name)} <small>${kids.length?kids.length+' ילדים':''}</small></summary>
-      ${kids.map(n=>`<div class="rkid">${chip(n)}${['gender','birth','place'].map(f=>{const e=live.find(x=>x.k===s.k&&x.kid===n.kid&&x.field===f);
-        return e?chip(e):(!ended&&!judge?`<span class="radd">${field(`${s.k}.${n.kid}.${f}`,f)}<button type="button" class="btn sm" data-det="${s.k}.${n.kid}.${f}">הוסף</button></span>`:'')}).join('')}</div>`).join('')||'<p class="bnote">עוד לא מילאו כאן.</p>'}
+      ${kids.map(n=>`<div class="rkid">${chip(n)}${['gender','birth','place','spouse'].map(f=>{const e=live.find(x=>x.k===s.k&&x.kid===n.kid&&x.field===f);
+        return e?chip(e):(!ended&&!judge?`<span class="radd">${field(`${s.k}.${n.kid}.${f}`,f)}<button type="button" class="btn sm" data-det="${s.k}.${n.kid}.${f}">הוסף</button></span>`:'')}).join('')}<div class="rgrand"><small>הילדים שלהם:</small>${live.filter(x=>x.k===s.k&&x.kid===n.kid&&x.field[0]==='g'&&x.field!=='gender').map(chip).join('')}${!ended&&!judge?`<span class="radd"><input type="text" data-i="${s.k}.${n.kid}.grand" placeholder="שם ילד/ה" maxlength="60" aria-label="שם ילד של האחיין"><button type="button" class="btn sm" data-det="${s.k}.${n.kid}.grand">הוסף</button></span>`:''}</div></div>`).join('')||'<p class="bnote">עוד לא מילאו כאן.</p>'}
       ${!ended&&!judge?`<form class="qkid rnew" data-new="${s.k}">${Object.keys(RF).map(f=>field(`${s.k}.new.${f}`,f)).join('')}<button class="btn primary sm">הוסף</button></form>`:''}
     </details>`;
   };
@@ -2534,13 +2548,18 @@ async function startRace(){
     const k=form.dataset.new,get=f=>$(`[data-i="${k}.new.${f}"]`,form);
     const name=get('first').value.trim();if(!norm(name)){get('first').focus();return}
     const kid='n'+sig(norm(name)),claims=[[k,kid,'first',name]];
-    for(const f of ['gender','birth','place']){const v=raceRead(f,get(f).value);if(v===null)return;if(v)claims.push([k,kid,f,v])}
+    for(const f of ['gender','birth','place','spouse']){const v=raceRead(f,get(f).value);if(v===null)return;if(v)claims.push([k,kid,f,v])}
     $$('[data-i]',form).forEach(i=>i.value='');
     await raceSend(claims);
   };
   el.onclick=async e=>{
     const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.det){const [k,kid,f]=b.dataset.det.split('.'),v=raceRead(f,$(`[data-i="${b.dataset.det}"]`,el).value);if(v)await raceSend([[k,kid,f,v]])}
+    if(b.dataset.det){
+      const [k,kid,f]=b.dataset.det.split('.'),input=$(`[data-i="${b.dataset.det}"]`,el),v=raceRead(f,input.value);
+      if(!v)return;
+      if(f==='grand'){const claims=grandList(v).map(n=>[k,kid,'g'+sig(norm(n)),n]);if(claims.length){input.value='';await raceSend(claims)}}
+      else await raceSend([[k,kid,f,v]]);
+    }
     else if(b.dataset.no){b.disabled=true;try{await raceReject(b.dataset.no);await raceRefresh(true)}catch(err){console.warn('race',err);toast('לא הצלחתי לסמן.')}}
     else if(b.dataset.link!==undefined)ownerCopy(ownerLink(b.dataset.link));
     else if(b.id==='qAll')ownerCopy(sibs().map(s=>`${s.name}: ${ownerLink(s.k)}`).join('\n'));
