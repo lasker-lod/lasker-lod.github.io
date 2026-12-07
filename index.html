@@ -461,7 +461,7 @@ body.ro .add,body.ro .sec:has(.addgrid),body.ro .pn-actions.normal,body.ro .pn-p
 .radd{display:flex;gap:4px}
 .radd input,.radd select{border:1px solid var(--line);background:var(--surface2);border-radius:9px;padding:4px 8px;width:120px}
 .rnew{margin-top:10px}
-/* home page */
+#qWho{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
 .brand{cursor:pointer}
 .home{position:fixed;inset:0;z-index:40;overflow:auto;display:flex;padding:28px 18px;background:radial-gradient(800px 500px at 10% 0%,rgba(227,162,59,.35),transparent 70%),radial-gradient(900px 600px at 100% 100%,rgba(194,69,122,.45),transparent 70%),linear-gradient(135deg,#0B5E63 0%,#1D5FA6 55%,#5B3F8C 100%)}
 .home[hidden]{display:none}
@@ -2575,11 +2575,11 @@ function quizSetup(){
       <label><input type="radio" name="qMode" value="secret" checked><span>חשאי: חושפים בסוף</span></label><label><input type="radio" name="qMode" value="race"><span>מהירות: כולם רואים</span></label></div>
       <div class="hint">בחשאי כל אחד ממלא לבד והניקוד על מה שנכון. במהירות הראשון שממלא פרט זוכה בנקודה.</div></div>
     <div class="field"><label for="qParent">הילדים של מי משחקים?</label><select id="qParent">${options.map(p=>`<option value="${p.id}">${esc(fullName(p))} (${kidsOf(p.id).length} ילדים)</option>`).join('')}</select></div>
-    <div class="field"><label>המשתתפים</label><div id="qWho" class="stack"></div></div></div>
-    <div class="mf"><span class="grow"></span><button class="btn" data-close>ביטול</button><button class="btn primary" id="qCreate">${ic('trophy')} צור משחק</button></div>`);
+    <div class="field"><label>המשתתפים <span id="qCount"></span></label><div id="qWho"></div></div></div>
+    <div class="mf"><span class="grow"></span><button class="btn" data-close>ביטול</button><button class="btn primary" id="qCreate">${ic('trophy')} צור משחק</button></div>`,{fit:true});
   const sel0=$('#qParent',w);
   const draw=()=>{$('#qWho',w).innerHTML=kidsOf(sel0.value).map(c=>`<label class="check"><input type="checkbox" checked value="${c.id}"> ${esc(fullName(c))}</label>`).join('')};
-  sel0.onchange=draw;draw();
+  const count=()=>{$('#qCount',w).textContent=`(${$$('#qWho input:checked',w).length} נבחרו)`};
   $('#qCreate',w).onclick=async e=>{
     const chosen=$$('#qWho input:checked',w).map(i=>people[i.value]);
     if(chosen.length<2){toast('בחר לפחות 2 משתתפים.');return}
