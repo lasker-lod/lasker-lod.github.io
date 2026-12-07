@@ -2575,19 +2575,28 @@ function quizSetup(){
       <label><input type="radio" name="qMode" value="secret" checked><span>חשאי: חושפים בסוף</span></label><label><input type="radio" name="qMode" value="race"><span>מהירות: כולם רואים</span></label></div>
       <div class="hint">בחשאי כל אחד ממלא לבד והניקוד על מה שנכון. במהירות הראשון שממלא פרט זוכה בנקודה.</div></div>
     <div class="field"><label for="qParent">הילדים של מי משחקים?</label><select id="qParent">${options.map(p=>`<option value="${p.id}">${esc(fullName(p))} (${kidsOf(p.id).length} ילדים)</option>`).join('')}</select></div>
-    <div class="field"><label>המשתתפים <span id="qCount"></span></label><div id="qWho"></div></div></div>
+    <div class="field"><label>המשתתפים <span id="qCount"></span></label><div id="qWho"></div><div class="hint err" id="qMissing"></div></div>
+    <div class="field"><label for="qExtra">חסר משתתף? כתוב כאן את שמו (כמה שמות מפרידים בפסיק)</label><input type="text" id="qExtra" maxlength="300" autocomplete="off"></div></div>
     <div class="mf"><span class="grow"></span><button class="btn" data-close>ביטול</button><button class="btn primary" id="qCreate">${ic('trophy')} צור משחק</button></div>`,{fit:true});
   const sel0=$('#qParent',w);
   const draw=()=>{$('#qWho',w).innerHTML=kidsOf(sel0.value).map(c=>`<label class="check"><input type="checkbox" checked value="${c.id}"> ${esc(fullName(c))}</label>`).join('')};
-  const count=()=>{$('#qCount',w).textContent=`(${$$('#qWho input:checked',w).length} נבחרו)`};
-  sel0.onchange=()=>{draw();count()};$('#qWho',w).onchange=count;draw();count();
+  const extra=()=>$('#qExtra',w).value.split(',').map(s=>s.trim().slice(0,80)).filter(Boolean);
+  const count=()=>{$('#qCount',w).textContent=`(${$$('#qWho input:checked',w).length+extra().length} נבחרו)`};
+  // מסביר למה ילד שבעץ לא מופיע ברשימה
+  const missing=()=>{
+    const id=sel0.value,all=Object.values(people);
+    const empty=all.filter(c=>c.parents.includes(id)&&c.unknown).length;
+    const other=all.filter(c=>!c.unknown&&!c.parents.includes(id)&&c.parents.some(x=>people[id].spouses.includes(x))).map(fullName);
+    $('#qMissing',w).textContent=[empty?`לא נספרו: ${empty===1?'כרטיס ילד אחד':empty+' כרטיסי ילדים'} בלי שם. מלא שם בעץ.`:'',other.length?`לא מחוברים להורה שבחרת (רק לבן/בת הזוג): ${other.join(', ')}.`:''].filter(Boolean).join(' ');
+  };
+  sel0.onchange=()=>{draw();count();missing()};$('#qWho',w).onchange=count;$('#qExtra',w).oninput=count;draw();count();missing();
   $('#qCreate',w).onclick=async e=>{
-    const chosen=$$('#qWho input:checked',w).map(i=>people[i.value]);
+    const chosen=[...$$('#qWho input:checked',w).map(i=>`${people[i.value].first} ${people[i.value].last}`.trim()),...extra()];
     if(chosen.length<2){toast('בחר לפחות 2 משתתפים.');return}
     e.target.disabled=true;
     try{
       await authToken();
-      const id=rnd(20),siblings=chosen.map(c=>({name:`${c.first} ${c.last}`.trim()}));
+      const id=rnd(20),siblings=chosen.map(name=>({name}));
       await commit([wSet('games/'+id,{owner:uidNow,revealed:false,mode:$('input[name=qMode]:checked',w).value,siblings,at:Date.now()})]);
       await commit(chosen.map((c,k)=>wSet(`games/${id}/players/${rnd(24)}`,{k:String(k)})));
       lsSet(QKEY,{id});Q.id=id;Q.owner=true;closeModal();ownerBoard();
