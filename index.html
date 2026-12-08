@@ -141,6 +141,27 @@ main{flex:1;position:relative;min-height:0}
 .add.t::after{bottom:34px}.add.b::after{top:34px}.add.r::after{right:34px}.add.l::after{left:34px}
 .add:hover::after{opacity:1}
 
+.gview{position:absolute;left:12px;bottom:14px;z-index:14;box-shadow:var(--shadow-lg)}
+.glist{position:absolute;inset:0;z-index:13;overflow:auto;background:var(--bg);padding:64px 12px 74px}
+.glist[hidden]{display:none}
+.glist h3{margin-top:6px;color:var(--accent)}
+.glist summary small{color:var(--muted);font-weight:500;display:block}
+#glq{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 11px}
+.gl-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+@media (max-width:640px){body.gm .zoomctl{display:none}}
+.rview{display:flex;gap:8px}
+.rtree{overflow:auto;padding-bottom:6px}
+.rtree ul{list-style:none;margin:0;padding-inline-start:18px;border-inline-start:2px solid var(--link)}
+.rtree li{position:relative;padding-top:8px}
+.rtree li::before{content:"";position:absolute;inset-inline-start:-18px;top:26px;width:16px;border-top:2px solid var(--link)}
+.tnode{display:inline-block;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:7px 12px;font-weight:600}
+.tnode.root,.tnode.sib{background:var(--accent-soft);border-color:var(--accent)}
+.tnode.leaf{font-weight:500;font-size:14px}
+.tnode.add{border-style:dashed;color:var(--accent)}
+.tnode[aria-expanded="true"]{border-color:var(--accent);border-width:2px}
+.rtree .rkid,.rtree .rnew{max-width:520px}
+div.qkid.rnew{margin-top:6px;flex-basis:100%}
+
 .zoomctl{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;gap:6px;z-index:10}
 .zoomctl .icon-btn{box-shadow:var(--shadow)}
 .legend{position:absolute;right:16px;top:14px;z-index:10;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px;color:var(--muted);box-shadow:var(--shadow);display:flex;gap:12px;align-items:center}
@@ -518,7 +539,7 @@ body.ro .add,body.ro .sec:has(.addgrid),body.ro .pn-actions.normal,body.ro .pn-p
     </div>
     <div class="legend" id="legend"></div>
     <div id="demoBar" class="demo-bar" hidden></div>
-    <div id="gameui" hidden><div id="gbar" class="gbar"></div><aside id="board" class="board" aria-label="לוח ניקוד"></aside></div>
+    <div id="gameui" hidden><button type="button" id="gViewBtn" class="btn primary gview" data-act="g-view-mode"></button><div id="glist" class="glist" hidden></div><div id="gbar" class="gbar"></div><aside id="board" class="board" aria-label="לוח ניקוד"></aside></div>
     <div class="zoomctl">
       <button class="icon-btn" data-act="zoom-in" aria-label="הגדל" title="הגדל"></button>
       <button class="icon-btn" data-act="zoom-out" aria-label="הקטן" title="הקטן"></button>
@@ -1198,6 +1219,7 @@ function renderPanel(){
     ${(parents.length||spouses.length||kids.length||sibs.length)?`<div class="sec"><h3>משפחה</h3><div class="rel">${relChips('הורים',parents)}${relChips(gw(p,'בת זוג','בן זוג','בני זוג'),spouses)}${relChips('אחים ואחיות',sibs)}${relChips('ילדים',kids)}</div></div>`:''}
     ${p.notes?`<div class="sec"><h3>הערות וסיפור</h3><div class="notes">${esc(p.notes)}</div></div>`:''}
     ${!gameMode&&(p.dead||memList(p).length)?memSection(p):''}
+    ${gameMode&&gameLive()&&!p.slot&&(!soloMode()||G.view===G.id)?`<div class="sec"><h3>הוספה למשחק</h3><div class="gl-acts">${gameAddButtons(p,true)}</div></div>`:''}
     ${p.mute?`<div class="sec"><div class="hint">התזכורות לאדם זה כבויות.</div></div>`:''}
   </div>
   ${gameMode?(p.by&&p.by===G.id&&gameLive()?`<div class="pn-actions"><button class="btn primary" data-act="gedit" data-id="${p.id}">${ic('edit')} עריכה</button><button class="btn danger" data-act="gdel" data-id="${p.id}" aria-label="מחיקה" style="flex:0 0 auto">${ic('trash')}</button></div>`:''):''}<div class="pn-actions normal"><button class="btn primary" data-act="edit" data-id="${p.id}">${ic('edit')} עריכה</button>
@@ -1621,7 +1643,7 @@ const myRoster=()=>G.cfg&&G.cfg.roster&&G.hash?G.cfg.roster.find(r=>r.h===G.hash
 function canPlay(){const c=G.cfg;if(!c||!c.active)return false;if(c.ownerId===G.id)return true;if(!c.roster||!c.roster.length)return true;return !!myRoster()}
 function activity(){
   return G.valid.map(v=>{const w=G.win[v.key],i=v.key.lastIndexOf('~'),ch=S.people[v.key.slice(0,i)],role=v.key.slice(i+1);
-    return {at:w.e.at,by:w.pl.name,name:`${w.e.first||''} ${w.e.last||''}`.trim(),rel:`${role==='a'?'אבא':'אמא'} של ${ch?(ch.first||fullName(ch)):''}`}}).sort((a,b)=>b.at-a.at);
+    return {at:w.e.at,by:w.pl.name,name:`${w.e.first||''} ${w.e.last||''}`.trim(),rel:`${roleName(role)} של ${ch?(ch.first||fullName(ch)):''}`}}).sort((a,b)=>b.at-a.at);
 }
 const ago=at=>{const s=Math.max(0,Math.round((Date.now()-at)/1000));return s<45?'עכשיו':s<3600?`לפני ${Math.round(s/60)} דק׳`:s<86400?`לפני ${Math.round(s/3600)} שע׳`:new Date(at).toLocaleDateString('he-IL')};
 async function copyText(txt){
@@ -1676,6 +1698,10 @@ function gameBase(src){
   Object.keys(people).filter(blank).forEach(id=>delete people[id]);
   return people;
 }
+// a=אבא, e=אמא, c=ילד, s=בן/בת זוג, b=אח או אחות
+const roleName=r=>r==='a'?'אבא':r==='e'?'אמא':r==='s'?'בן/בת זוג':r[0]==='c'?'ילד/ה':'אח/ות';
+const ROLE_RE=/^(s|[cb][a-z0-9]{1,10})$/;
+const realPerson=x=>x&&!x.slot&&!x.unknown;
 function buildGameGraph(baseP,win){
   const people=JSON.parse(JSON.stringify(baseP)),valid=[];
   const roleOpen=c=>{if(c.parents.length>=2)return[];if(!c.parents.length)return['a','e'];const o=people[c.parents[0]];return[o&&o.gender==='m'?'e':'a']};
@@ -1685,13 +1711,33 @@ function buildGameGraph(baseP,win){
     for(const [key,w] of Object.entries(win)){
       if(people[key])continue;
       const i=key.lastIndexOf('~');if(i<1)continue;
-      const cid=key.slice(0,i),role=key.slice(i+1),c=people[cid];
-      if(!c||c.slot||c.twin||!roleOpen(c).includes(role))continue;
+      const cid=key.slice(0,i),role=key.slice(i+1),c=people[cid],up=role==='a'||role==='e';
+      if(!c||c.slot||(up?c.twin||!roleOpen(c).includes(role):!ROLE_RE.test(role)))continue;
       const e=w.e;
-      const p=newPerson({id:key,first:String(e.first||'').slice(0,40),last:String(e.last||'').slice(0,40),gender:role==='a'?'m':'f',birth:/^\d{4}(-\d{2}){0,2}$/.test(e.birth||'')?e.birth:'',death:/^\d{4}(-\d{2}){0,2}$/.test(e.death||'')?e.death:'',dead:!!e.dead,place:String(e.place||'').slice(0,40),by:w.pl.id,byName:w.pl.name});
-      people[key]=p;attach(c,p);valid.push({key,by:w.pl.id});changed=true;
+      const p=newPerson({id:key,first:String(e.first||'').slice(0,40),last:String(e.last||'').slice(0,40),gender:role==='a'?'m':role==='e'?'f':['m','f'].includes(e.gender)?e.gender:'o',birth:/^\d{4}(-\d{2}){0,2}$/.test(e.birth||'')?e.birth:'',death:/^\d{4}(-\d{2}){0,2}$/.test(e.death||'')?e.death:'',dead:!!e.dead,place:String(e.place||'').slice(0,40),by:w.pl.id,byName:w.pl.name});
+      const same=x=>realPerson(x)&&norm(x.first)===norm(p.first);
+      if(up)attach(c,p);
+      else if(role==='s'){if(c.spouses.some(x=>realPerson(people[x])))continue;link2(c,p)}
+      else if(role[0]==='c'){
+        const kids=Object.values(people).filter(x=>!x.slot&&x.parents.includes(cid));
+        if(Object.values(people).some(x=>same(x)&&kids.some(k=>x===k||x.twin===(k.twin||k.id))))continue;
+        const other=c.spouses.map(x=>people[x]).find(realPerson);
+        // אחים חולקים את אותם הורים
+        if(kids[0])p.twin=kids[0].twin||kids[0].id;
+        else p.parents=other?[cid,other.id]:[cid];
+      }else{
+        if(Object.values(people).some(x=>x.id!==cid&&same(x)&&(x.twin===cid||x.parents.some(y=>c.parents.includes(y)))))continue;
+        p.twin=c.twin||cid;
+      }
+      people[key]=p;valid.push({key,by:w.pl.id});changed=true;
     }
   }
+  // ילד שנוסף לפני שמילאו את בן/בת הזוג של ההורה מקבל גם אותו כהורה
+  Object.values(people).forEach(c=>{
+    if(c.twin||c.parents.length!==1||!c.by||!/~c[a-z0-9]+$/.test(c.id))return;
+    const par=people[c.parents[0]],sp=par&&par.spouses.map(x=>people[x]).find(realPerson);
+    if(sp)c.parents.push(sp.id);
+  });
   Object.values(people).slice().forEach(c=>{
     if(c.slot||c.twin)return;
     roleOpen(c).forEach(r=>{const id=c.id+'~'+r;const s=newPerson({id,gender:r==='a'?'m':'f',slot:true,unknown:true,childId:c.id,role:r});people[id]=s;attach(c,s)});
@@ -1703,7 +1749,7 @@ function soloMode(){return !!G.cfg&&(G.cfg.mode==='depth'||G.cfg.mode==='count')
 function selfPerson(pl){const s=pl.self||{};return newPerson({id:'root',first:String(s.first||pl.name||'').slice(0,40),last:String(s.last||'').slice(0,40),gender:['m','f','o'].includes(s.gender)?s.gender:'o',birth:/^\d{4}(-\d{2}){0,2}$/.test(s.birth||'')?s.birth:''})}
 function soloGraph(pl){
   const win=resolveEntries([pl]),g=buildGameGraph({root:selfPerson(pl)},win);
-  return {g,win,count:g.valid.length,depth:g.valid.reduce((m,v)=>Math.max(m,v.key.split('~').length-1),0),last:g.valid.reduce((m,v)=>Math.max(m,win[v.key].e.at),0)};
+  return {g,win,count:g.valid.length,depth:g.valid.reduce((m,v)=>Math.max(m,v.key.split('~').slice(1).filter(r=>r==='a'||r==='e').length),0),last:g.valid.reduce((m,v)=>Math.max(m,win[v.key].e.at),0)};
 }
 function scores(){
   if(soloMode()&&G.solo){
@@ -1741,7 +1787,7 @@ function applyGame(first){
     const cur=G.solo[G.view];
     G.valid=cur.g.valid;G.win=cur.win;S.people=cur.g.people;S.rootId='root';
     if(sel&&!S.people[sel])sel=null;
-    renderAll();renderBoard();updateGameBar();if(first&&L)fitAll(false);
+    renderAll();renderBoard();updateGameBar();renderGameList();if(first&&L)fitAll(false);
     return;
   }
   G.solo=null;
@@ -1751,7 +1797,7 @@ function applyGame(first){
   const g=buildGameGraph(nb.people,G.win);G.valid=g.valid;
   S.people=g.people;S.rootId=nb.rootId&&g.people[nb.rootId]?nb.rootId:(Object.keys(g.people)[0]||null);
   if(sel&&!S.people[sel])sel=null;
-  renderAll();renderBoard();updateGameBar();
+  renderAll();renderBoard();updateGameBar();renderGameList();
   if(first&&L)fitAll(false);
   const keys=new Set(G.valid.map(v=>v.key));
   if(G.prevKeys&&gameLive()){let n=0;G.valid.forEach(v=>{if(!G.prevKeys.has(v.key)&&v.by!==G.id&&n<3){n++;const e=G.win[v.key];toast(`${e.pl.name} הוסיף/ה את ${e.e.first||'אדם'}`)}})}
@@ -1882,29 +1928,32 @@ function askName(cb){
     if(G.cfg&&G.db)writeMine().catch(()=>{}).then(()=>pollGame(true));
     if(cb)cb();};
 }
-function gameForm(id){
+function gameForm(id,add){
   if(!gameLive()){toast('המשחק לא פעיל כרגע.');return}
   if(!canPlay()){toast('הקישור שלך לא ברשימת המשתתפים. בקש קישור אישי מבעל המשחק.');return}
   if(soloMode()&&G.view!==G.id){toast('זה העץ של שחקן אחר. חזור לעץ שלך כדי למלא.');return}
   if(soloMode()&&!G.myDoc.self){selfForm();return}
-  if(!G.name){askName(()=>gameForm(id));return}
+  if(!G.name){askName(()=>gameForm(id,add));return}
   const p=P()[id];if(!p)return;
-  const edit=!p.slot,i=id.lastIndexOf('~'),cid=edit?id.slice(0,i):p.childId,role=edit?id.slice(i+1):p.role,child=P()[cid];
+  const edit=!add&&!p.slot,i=id.lastIndexOf('~');
+  const cid=add?id:edit?id.slice(0,i):p.childId,role=add||(edit?id.slice(i+1):p.role),child=P()[cid];
   if(edit&&p.by!==G.id)return;
+  const up=role==='a'||role==='e',kind=up?role:role[0];
   const ex=edit?(G.myDoc.entries[id]||{}):{};
-  const def=Object.assign({first:'',last:role==='a'&&child?child.last:'',birth:'',death:'',dead:false,place:''},ex);
-  const rl=role==='a'?'אבא':'אמא';
+  const defLast=child&&(kind==='a'||kind==='b'||(kind==='c'&&child.gender!=='f'))?child.last:'';
+  const def=Object.assign({first:'',last:defLast,gender:kind==='s'&&child?oppG(child.gender):'o',birth:'',death:'',dead:false,place:''},ex);
   const w=modal(`<form id="gf" novalidate>
-   <div class="mh"><h2>${edit?'עריכת':'מילוי'} ${rl} של ${esc(child?fullName(child):'')}</h2><button type="button" class="icon-btn" data-close aria-label="סגור">${ic('x')}</button></div>
+   <div class="mh"><h2>${edit?'עריכת':'מילוי'} ${roleName(role)} של ${esc(child?fullName(child):'')}</h2><button type="button" class="icon-btn" data-close aria-label="סגור">${ic('x')}</button></div>
    <div class="mb">
     <div class="g2"><div class="field"><label for="gf-first">שם פרטי</label><input type="text" id="gf-first" value="${esc(def.first)}" autocomplete="off" autofocus></div>
     <div class="field"><label for="gf-last">שם משפחה</label><input type="text" id="gf-last" value="${esc(def.last)}" autocomplete="off"></div></div>
+    ${up?'':`<div class="field"><label>מין</label><div class="seg">${[['m','זכר'],['f','נקבה'],['o','לא צוין']].map(([v,t])=>`<label><input type="radio" name="gg" value="${v}" ${def.gender===v?'checked':''}><span>${t}</span></label>`).join('')}</div></div>`}
     <div class="field"><label for="gf-birth">תאריך לידה (אופציונלי)</label><input type="text" id="gf-birth" inputmode="numeric" placeholder="יום/חודש/שנה" value="${esc(toInput(def.birth))}"><div class="hint" id="gh-birth"></div></div>
-    <label class="check"><input type="checkbox" id="gf-dead" ${def.dead?'checked':''}> ${role==='a'?'נפטר':'נפטרה'}</label>
+    <label class="check"><input type="checkbox" id="gf-dead" ${def.dead?'checked':''}> ${role==='a'?'נפטר':role==='e'?'נפטרה':'נפטר/ה'}</label>
     <div class="field" id="gdBox" ${def.dead?'':'hidden'}><label for="gf-death">תאריך פטירה</label><input type="text" id="gf-death" inputmode="numeric" placeholder="יום/חודש/שנה" value="${esc(toInput(def.death))}"><div class="hint" id="gh-death"></div></div>
     <div class="field"><label for="gf-place">מקום לידה</label><input type="text" id="gf-place" value="${esc(def.place)}" autocomplete="off"></div>
    </div>
-   <div class="mf"><span class="grow"></span><button type="button" class="btn" data-close>ביטול</button><button type="submit" class="btn primary">${ic('check')} ${edit?'שמירה':'הוספה לעץ'}</button></div></form>`);
+   <div class="mf"><span class="grow"></span><button type="button" class="btn" data-close>ביטול</button><button type="submit" class="btn primary">${ic('check')} ${edit?'שמירה':'הוספה לעץ'}</button></div></form>`,{fit:true});
   [['gf-birth','gh-birth'],['gf-death','gh-death']].forEach(([a,h])=>{const x=$('#'+a,w),y=$('#'+h,w);enhanceDate(x,y);x.addEventListener('input',()=>dateHint(x,y))});
   $('#gf-dead',w).onchange=e=>{$('#gdBox',w).hidden=!e.target.checked};
   $('#gf',w).addEventListener('submit',async e=>{
@@ -1915,7 +1964,9 @@ function gameForm(id){
     if(!b.ok||!d.ok){toast('יש תאריך שלא הבנתי. תקן אותו ונסה שוב.');return}
     const dead=$('#gf-dead',w).checked;
     const entry={first,last:$('#gf-last',w).value.trim(),birth:b.v,dead,death:dead?d.v:'',place:$('#gf-place',w).value.trim(),at:ex.at||Date.now()};
-    closeModal();await saveEntry(id,entry);
+    if(!up)entry.gender=$('input[name=gg]:checked',w).value;
+    const key=!add?id:add==='s'?id+'~s':`${id}~${add}${sig(norm(first)).slice(0,8)}`;
+    closeModal();await saveEntry(key,entry);
   });
 }
 async function saveEntry(key,entry){
@@ -1926,7 +1977,7 @@ async function saveEntry(key,entry){
   if(!canPlay()){toast('הקישור שלך לא ברשימת המשתתפים.');return}
   const prev=JSON.parse(JSON.stringify(G.myDoc.entries));
   G.myDoc.entries[key]=entry;
-  try{await writeMine();G.sig='';applyGame();toast(`${entry.first} נוסף/ה לעץ. הנקודה שלך.`)}
+  try{await writeMine();G.sig='';applyGame();toast(G.valid.some(v=>v.key===key)?`${entry.first} נוסף/ה לעץ. הנקודה שלך.`:'האדם הזה כבר רשום בעץ, ולכן לא נוספה נקודה.')}
   catch(e){G.myDoc.entries=prev;applyGame();toast('לא הצלחתי לשמור. ייתכן שחסרה לך הרשאת "תורם" בעמוד.')}
 }
 async function startGame(){
@@ -1959,23 +2010,83 @@ function mergeGame(){
   const n=G.valid.length;
   if(!n){toast('לא נאספו אנשים במשחק הזה.');return}
   confirmBox('להוסיף לעץ שלך?',`${n} אנשים שנאספו במשחק יתווספו לעץ הפרטי שלך.`,'הוספה',()=>{
-    const rp=real.people,added=[];
+    const rp=real.people,added=[],idOf={};
     G.valid.forEach(v=>{
-      if(rp[v.key])return;
-      const i=v.key.lastIndexOf('~'),c=rp[v.key.slice(0,i)],e=G.win[v.key]&&G.win[v.key].e,g=v.key.slice(i+1)==='a'?'m':'f';
+      if(rp[v.key]){idOf[v.key]=v.key;return}
+      const i=v.key.lastIndexOf('~'),pre=v.key.slice(0,i),c=rp[idOf[pre]||pre],e=G.win[v.key]&&G.win[v.key].e,role=v.key.slice(i+1);
       if(!c||!e)return;
-      const old=c.parents.map(x=>rp[x]).find(x=>x&&x.unknown&&x.gender!==oppG(g));
-      if(!old&&c.parents.length>=2)return;
-      const p=newPerson({id:v.key,first:e.first||'',last:e.last||'',gender:g,birth:e.birth||'',death:e.death||'',dead:!!e.dead,place:e.place||''});
-      rp[v.key]=p;
-      if(old){
-        p.parents=old.parents;p.spouses=old.spouses;delete rp[old.id];
-        const sw=x=>x===old.id?p.id:x;Object.values(rp).forEach(q=>{q.parents=q.parents.map(sw);q.spouses=q.spouses.map(sw)});
-      }else{const other=c.parents[0];c.parents.push(p.id);if(other&&rp[other])link2(p,rp[other])}
-      added.push(p);
+      const up=role==='a'||role==='e',g=role==='a'?'m':role==='e'?'f':['m','f'].includes(e.gender)?e.gender:'o';
+      const data={first:e.first||'',last:e.last||'',gender:g,birth:e.birth||'',death:e.death||'',dead:!!e.dead,place:e.place||''};
+      const named=x=>x&&!x.unknown&&norm(x.first)===norm(data.first);
+      // מזהה קצר, כדי שגם בשיתוף האדם יישמר
+      const p=newPerson(Object.assign(v.key.length<=40?{id:v.key}:{},data));
+      if(up){
+        const there=c.parents.map(x=>rp[x]).find(x=>named(x)&&x.gender===g);if(there){idOf[v.key]=there.id;return}
+        const old=c.parents.map(x=>rp[x]).find(x=>x&&x.unknown&&x.gender!==oppG(g));
+        if(!old&&c.parents.length>=2)return;
+        rp[p.id]=p;
+        if(old){
+          p.parents=old.parents;p.spouses=old.spouses;delete rp[old.id];
+          const sw=x=>x===old.id?p.id:x;Object.values(rp).forEach(q=>{q.parents=q.parents.map(sw);q.spouses=q.spouses.map(sw)});
+        }else{const other=c.parents[0];c.parents.push(p.id);if(other&&rp[other])link2(p,rp[other])}
+      }else if(role==='s'){
+        const there=c.spouses.map(x=>rp[x]).find(named);if(there){idOf[v.key]=there.id;return}
+        rp[p.id]=p;link2(c,p);
+      }else{
+        const child=role[0]==='c';
+        if(!child&&!c.parents.length)ensureParents(c);
+        const family=Object.values(rp).filter(q=>q.id!==c.id&&(child?q.parents.includes(c.id):q.parents.some(x=>c.parents.includes(x))));
+        const there=family.find(named);if(there){idOf[v.key]=there.id;return}
+        const other=c.spouses.map(x=>rp[x]).find(x=>x&&!x.unknown);
+        p.parents=child?(other?[c.id,other.id]:[c.id]):c.parents.slice();
+        rp[p.id]=p;
+      }
+      idOf[v.key]=p.id;added.push(p);
+    });
+    added.forEach(p=>{
+      const par=p.parents.length===1&&rp[p.parents[0]],sp=par&&par.spouses.map(x=>rp[x]).find(x=>x&&!x.unknown);
+      if(sp)p.parents=[par.id,sp.id];
     });
     setTab('tree');added.forEach(ensureParents);persist();renderAll();toast(`${added.length} אנשים נוספו לעץ שלך.`);
   });
+}
+
+/* ---------- tree game as a list (easier on phones) ---------- */
+const GL={open:new Set(),q:''};
+const gameAddButtons=(p,withParents)=>{
+  const btn=(attrs,label)=>`<button type="button" class="btn sm" ${attrs}>${ic('plus',14)} ${label}</button>`;
+  const parents=withParents?p.parents.map(i=>P()[i]).filter(x=>x&&x.slot).map(x=>btn(`data-act="gslot" data-id="${esc(x.id)}"`,x.role==='a'?'אבא':'אמא')):[];
+  const add=(kind,label)=>btn(`data-act="gadd" data-kind="${kind}" data-id="${esc(p.id)}"`,label);
+  if(p.unknown)return parents.join('');
+  return parents.join('')+(p.spouses.some(x=>realPerson(P()[x]))?'':add('s','בן/בת זוג'))+add('c','ילד/ה')+add('b','אח/אחות');
+};
+function renderGameList(){
+  const box=$('#glist'),btn=$('#gViewBtn');if(!box||!btn)return;
+  btn.innerHTML=G.list?`${ic('tree')} תצוגת עץ`:`${ic('note')} תצוגת רשימה`;
+  box.hidden=!G.list;
+  if(!G.list||!gameMode){box.innerHTML='';return}
+  const top=box.scrollTop,typing=document.activeElement&&document.activeElement.id==='glq';
+  const people=Object.values(P()).filter(p=>!p.slot),base=L&&L.gen[S.rootId]||0;
+  const name=i=>{const x=P()[i];return x&&!x.slot?fullName(x):''};
+  const gen=p=>(L&&L.gen[p.id]||0)-base;
+  const q=norm(GL.q);
+  const shown=people.filter(p=>!q||norm(fullName(p)).includes(q)).sort((a,b)=>gen(a)-gen(b)||fullName(a).localeCompare(fullName(b),'he'));
+  let last=null;
+  const rows=shown.map(p=>{
+    const head=gen(p)!==last?`<h3>${esc(genLabel(last=gen(p)))}</h3>`:'';
+    const par=p.parents.map(name).filter(Boolean).join(' ו'),sp=p.spouses.map(name).filter(Boolean).join(', ');
+    const missing=p.parents.filter(i=>P()[i]&&P()[i].slot).length;
+    const can=gameLive()&&(!soloMode()||G.view===G.id);
+    return head+`<details class="qbox" data-p="${esc(p.id)}" ${GL.open.has(p.id)?'open':''}><summary>${esc(fullName(p))} <small>${[par&&'הורים: '+esc(par),sp&&'זוג: '+esc(sp),missing&&`חסרים ${missing} הורים`,p.byName&&'מילא/ה: '+esc(p.byName)].filter(Boolean).join(' · ')}</small></summary>
+      <div class="gl-acts">${can?gameAddButtons(p,true):''}${can&&p.by&&p.by===G.id?`<button type="button" class="btn sm" data-act="gedit" data-id="${esc(p.id)}">${ic('edit',14)} עריכה</button><button type="button" class="btn sm danger" data-act="gdel" data-id="${esc(p.id)}">מחיקה</button>`:''}</div></details>`;
+  }).join('');
+  const sc=scores().slice(0,5).map((s,i)=>`${i+1}. ${esc(s.name)}: <b>${s.n}</b>`).join(' · ');
+  box.innerHTML=`<div class="qwrap"><p class="bnote">${sc||'עוד אין ניקוד.'}</p>
+    <input type="text" id="glq" placeholder="חיפוש שם" value="${esc(GL.q)}" autocomplete="off" aria-label="חיפוש שם">${rows||'<p class="bnote">אין אנשים להצגה.</p>'}</div>`;
+  $('#glq',box).oninput=e=>{GL.q=e.target.value;renderGameList()};
+  if(typing){const i=$('#glq',box);i.focus();i.setSelectionRange(i.value.length,i.value.length)}
+  $$('details[data-p]',box).forEach(d=>d.ontoggle=()=>{d.open?GL.open.add(d.dataset.p):GL.open.delete(d.dataset.p)});
+  box.scrollTop=top;
 }
 
 /* ---------- main render ---------- */
@@ -2042,6 +2153,9 @@ document.addEventListener('click',e=>{
     case'cal-today':{const t=todayD();cal={start:hebMonthStart(t),sel:t};renderCal();break}
     case'open-cal':closeModal();setTab('calendar');break;
     case'gedit':gameForm(id);break;
+    case'gslot':gameForm(id);break;
+    case'gadd':gameForm(id,a.dataset.kind);break;
+    case'g-view-mode':G.list=!G.list;select(null);renderGameList();break;
     case'gdel':confirmBox('למחוק את האדם שמילאת?','הוא יוסר מהמשחק והנקודה שלו תיעלם.','מחיקה',async()=>{const prev={...G.myDoc.entries};delete G.myDoc.entries[id];try{await writeMine();select(null);applyGame()}catch{G.myDoc.entries=prev;toast('לא הצלחתי למחוק.')}});break;
     case'g-start':startGame();break;case'g-end':endGame();break;case'g-refresh':refreshTree();break;case'g-merge':mergeGame();break;case'g-name':askName();break;
     case'g-self':selfForm();break;
@@ -2578,22 +2692,39 @@ function raceDraw(){
   const typed={};$$('[data-i]',el).forEach(i=>{if(i.value)typed[i.dataset.i]=i.value});
   const focus=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.i;
   const sc=names.map(s=>({...s,n:live.filter(e=>e.by===s.k).length,at:live.filter(e=>e.by===s.k).reduce((m,e)=>e.u>m?e.u:m,'')})).sort((a,b)=>b.n-a.n||a.at.localeCompare(b.at));
-  const field=(i,f)=>f==='gender'?`<select data-i="${i}" aria-label="בן או בת"><option value="">בן/בת?</option><option value="m">בן</option><option value="f">בת</option></select>`:`<input type="text" data-i="${i}" placeholder="${RF[f]}" maxlength="60" aria-label="${RF[f]}">`;
-  const branch=s=>{
-    const mine=!Q.owner&&s.k===Q.k,judge=Q.owner||mine;
-    const kids=live.filter(e=>e.k===s.k&&e.field==='first').sort((a,b)=>a.u.localeCompare(b.u));
-    const chip=e=>`<span class="rchip"><b>${esc(raceValue(e))}</b> <small>${esc(who(e.by))}</small>${judge?`<button type="button" data-no="${e.id}" title="לא נכון" aria-label="לא נכון">✗</button>`:''}</span>`;
-    return `<details class="qbox ${mine?'own':''}" data-k="${s.k}" ${mine||Q.open.has(s.k)?'open':''}><summary>${mine?'הילדים שלי (אתה השופט)':'הילדים של '+esc(s.name)} <small>${kids.length?kids.length+' ילדים':''}</small></summary>
-      ${kids.map(n=>`<div class="rkid">${chip(n)}${['gender','birth','place','spouse'].map(f=>{const e=live.find(x=>x.k===s.k&&x.kid===n.kid&&x.field===f);
-        return e?chip(e):(!ended&&!judge?`<span class="radd">${field(`${s.k}.${n.kid}.${f}`,f)}<button type="button" class="btn sm" data-det="${s.k}.${n.kid}.${f}">הוסף</button></span>`:'')}).join('')}<div class="rgrand"><small>הילדים שלהם:</small>${live.filter(x=>x.k===s.k&&x.kid===n.kid&&x.field[0]==='g'&&x.field!=='gender').map(chip).join('')}${!ended&&!judge?`<span class="radd"><input type="text" data-i="${s.k}.${n.kid}.grand" placeholder="שם ילד/ה" maxlength="60" aria-label="שם ילד של האחיין"><button type="button" class="btn sm" data-det="${s.k}.${n.kid}.grand">הוסף</button></span>`:''}</div></div>`).join('')||'<p class="bnote">עוד לא מילאו כאן.</p>'}
-      ${!ended&&!judge?`<form class="qkid rnew" data-new="${s.k}">${Object.keys(RF).map(f=>field(`${s.k}.new.${f}`,f)).join('')}<button class="btn primary sm">הוסף</button></form>`:''}
-    </details>`;
+  const field=(i,f)=>f==='gender'?`<select data-i="${i}" aria-label="בן או בת"><option value="">בן/בת?</option><option value="m">בן</option><option value="f">בת</option></select>`:`<input type="text" data-i="${i}" placeholder="${f==='grand'?'ילדים שלהם (פסיק בין שמות)':RF[f]}" maxlength="${f==='grand'?600:60}" aria-label="${f==='grand'?'ילדים שלהם':RF[f]}">`;
+  const judges=s=>Q.owner||s.k===Q.k;
+  const chip=(s,e)=>`<span class="rchip"><b>${esc(raceValue(e))}</b> <small>${esc(who(e.by))}</small>${judges(s)?`<button type="button" data-no="${e.id}" title="לא נכון" aria-label="לא נכון">✗</button>`:''}</span>`;
+  const kidsOfSib=s=>live.filter(e=>e.k===s.k&&e.field==='first').sort((a,b)=>a.u.localeCompare(b.u));
+  const grandOf=(s,n)=>live.filter(x=>x.k===s.k&&x.kid===n.kid&&x.field[0]==='g'&&x.field!=='gender');
+  // כל הפרטים של ילד אחד, עם כפתור שליחה אחד
+  const kidCard=(s,n)=>{
+    const open=!ended&&!judges(s),id=`${s.k}.${n.kid}`;
+    const have=['gender','birth','place','spouse'].map(f=>[f,live.find(x=>x.k===s.k&&x.kid===n.kid&&x.field===f)]);
+    const inputs=open?have.filter(([,e])=>!e).map(([f])=>field(`${id}.${f}`,f)).join('')+field(`${id}.grand`,'grand'):'';
+    return `<div class="rkid">${chip(s,n)}${have.filter(([,e])=>e).map(([,e])=>chip(s,e)).join('')}
+      ${grandOf(s,n).length?`<div class="rgrand"><small>הילדים שלהם:</small>${grandOf(s,n).map(e=>chip(s,e)).join('')}</div>`:''}
+      ${open?`<div class="qkid rnew">${inputs}<button type="button" class="btn sm" data-kid="${id}">הוסף</button></div>`:''}</div>`;
   };
+  const newKid=s=>!ended&&!judges(s)?`<form class="qkid rnew" data-new="${s.k}">${Object.keys(RF).map(f=>field(`${s.k}.new.${f}`,f)).join('')}${field(`${s.k}.new.grand`,'grand')}<button class="btn primary sm">הוסף ילד</button></form>`:'';
+  const title=s=>!Q.owner&&s.k===Q.k?'הילדים שלי (אתה השופט)':'הילדים של '+esc(s.name);
+  const branch=s=>{
+    const mine=!Q.owner&&s.k===Q.k,kids=kidsOfSib(s);
+    return `<details class="qbox ${mine?'own':''}" data-k="${s.k}" ${mine||Q.open.has(s.k)?'open':''}><summary>${title(s)} <small>${kids.length?kids.length+' ילדים':''}</small></summary>
+      ${kids.map(n=>kidCard(s,n)).join('')||'<p class="bnote">עוד לא מילאו כאן.</p>'}${newKid(s)}</details>`;
+  };
+  const tree=()=>`<div class="rtree"><div class="tnode root">המשפחה</div><ul>${names.map(s=>`<li><div class="tnode sib">${esc(s.name)}</div><ul>
+      ${kidsOfSib(s).map(n=>{const id=`k:${s.k}.${n.kid}`,sp=live.find(x=>x.k===s.k&&x.kid===n.kid&&x.field==='spouse'),g=grandOf(s,n);
+        return `<li><button type="button" class="tnode kid" data-node="${id}" aria-expanded="${Q.node===id}">${esc(n.value)}${sp?' ♥ '+esc(sp.value):''}</button>${g.length?`<ul>${g.map(e=>`<li><div class="tnode leaf">${esc(e.value)}</div></li>`).join('')}</ul>`:''}${Q.node===id?kidCard(s,n):''}</li>`}).join('')}
+      ${!ended&&!judges(s)?`<li><button type="button" class="tnode add" data-node="new:${s.k}" aria-expanded="${Q.node==='new:'+s.k}">+ ילד</button>${Q.node==='new:'+s.k?newKid(s):''}</li>`:''}
+    </ul></li>`).join('')}</ul></div>`;
   const win=ended&&sc[0]&&sc[0].n?`<div class="win">${ic('trophy',26)}<div><b>${sc.filter(s=>s.n===sc[0].n).map(s=>esc(s.name)).join(', ')}</b> · ${sc[0].n} נקודות</div></div>`:'';
+  const asTree=Q.view==='tree';
   quizPage(`<p>${Q.owner?'מירוץ: כולם רואים מה שממלאים. אפשר לסמן ✗ על פרט לא נכון.':ended?'המשחק הסתיים.':`שלום <b>${esc(who(Q.k))}</b>. מלא כמה שיותר על ילדי האחים. כל פרט שווה נקודה, ורק הראשון שממלא אותו זוכה בה. בענף שלך סמן ✗ על מה שלא נכון.`}</p>
     ${win}<div class="qbox rscore">${sc.map((s,i)=>`<div class="lnk"><span>${i+1}. ${esc(s.name)}</span><span><b>${s.n}</b>${Q.owner&&!ended?` <button class="btn sm" data-link="${s.k}">${ic('copy',14)} קישור</button>`:''}</span></div>`).join('')}</div>
     ${Q.owner?'<textarea id="qUrl" class="mono" readonly hidden aria-label="קישורים להעתקה"></textarea>':''}
-    ${names.map(branch).join('')}
+    <div class="rview"><button type="button" class="chipbtn" data-view="list" aria-pressed="${!asTree}">רשימה</button><button type="button" class="chipbtn" data-view="tree" aria-pressed="${asTree}">עץ</button></div>
+    ${asTree?tree():names.map(branch).join('')}
     ${Q.owner?`<div class="qsave">${ended?'':'<button class="btn sm" id="qAll">העתק את כל הקישורים</button>'}<button class="btn sm" id="qNew">משחק חדש</button>${ended?`<button class="btn primary" id="qImport">${ic('tree')} הוסף לעץ המשפחתי</button>`:'<button class="btn primary" id="qEnd">סיים משחק</button>'}</div>`:''}`);
   Object.entries(typed).forEach(([k,v])=>{const i=$(`[data-i="${k}"]`,el);if(i)i.value=v});
   if(focus){const i=$(`[data-i="${focus}"]`,el);if(i)i.focus()}
@@ -2628,16 +2759,24 @@ async function startRace(){
     const name=get('first').value.trim();if(!norm(name)){get('first').focus();return}
     const kid='n'+sig(norm(name)),claims=[[k,kid,'first',name]];
     for(const f of ['gender','birth','place','spouse']){const v=raceRead(f,get(f).value);if(v===null)return;if(v)claims.push([k,kid,f,v])}
+    grandList(get('grand').value).forEach(n=>claims.push([k,kid,'g'+sig(norm(n)),n]));
     $$('[data-i]',form).forEach(i=>i.value='');
     await raceSend(claims);
   };
   el.onclick=async e=>{
     const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.det){
-      const [k,kid,f]=b.dataset.det.split('.'),input=$(`[data-i="${b.dataset.det}"]`,el),v=raceRead(f,input.value);
-      if(!v)return;
-      if(f==='grand'){const claims=grandList(v).map(n=>[k,kid,'g'+sig(norm(n)),n]);if(claims.length){input.value='';await raceSend(claims)}}
-      else await raceSend([[k,kid,f,v]]);
+    if(b.dataset.view){Q.view=b.dataset.view;Q.node='';raceDraw()}
+    else if(b.dataset.node){Q.node=Q.node===b.dataset.node?'':b.dataset.node;raceDraw()}
+    else if(b.dataset.kid){
+      const [k,kid]=b.dataset.kid.split('.'),claims=[],used=[];
+      for(const f of ['gender','birth','place','spouse','grand']){
+        const input=$(`[data-i="${k}.${kid}.${f}"]`,el);if(!input||!input.value.trim())continue;
+        const v=raceRead(f,input.value);if(v===null)return;
+        if(f==='grand')grandList(v).forEach(n=>claims.push([k,kid,'g'+sig(norm(n)),n]));else claims.push([k,kid,f,v]);
+        used.push(input);
+      }
+      if(!claims.length){toast('מלא לפחות פרט אחד.');return}
+      used.forEach(i=>i.value='');await raceSend(claims);
     }
     else if(b.dataset.no){b.disabled=true;try{await raceReject(b.dataset.no);await raceRefresh(true)}catch(err){console.warn('race',err);toast('לא הצלחתי לסמן.')}}
     else if(b.dataset.link!==undefined)ownerCopy(ownerLink(b.dataset.link));
