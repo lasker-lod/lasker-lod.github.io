@@ -472,6 +472,7 @@ body.ro .add,body.ro .sec:has(.addgrid),body.ro .pn-actions.normal,body.ro .pn-p
 .qkid input[data-f=spouse]{grid-column:1/3}.qkid input[data-f=grand]{grid-column:3/-1}
 .qkid.rnew{display:flex;flex-wrap:wrap}.rnew input,.rnew select{flex:1 1 130px;width:auto}
 @media (max-width:640px){.qkid input[data-f=spouse],.qkid input[data-f=grand]{grid-column:1/-1}}
+#qMap{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
 #qWho{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
 .brand{cursor:pointer}
 .home{position:fixed;inset:0;z-index:40;overflow:auto;display:flex;padding:28px 18px;background:radial-gradient(800px 500px at 10% 0%,rgba(227,162,59,.35),transparent 70%),radial-gradient(900px 600px at 100% 100%,rgba(194,69,122,.45),transparent 70%),linear-gradient(135deg,#0B5E63 0%,#1D5FA6 55%,#5B3F8C 100%)}
@@ -2593,7 +2594,7 @@ function raceDraw(){
     ${win}<div class="qbox rscore">${sc.map((s,i)=>`<div class="lnk"><span>${i+1}. ${esc(s.name)}</span><span><b>${s.n}</b>${Q.owner&&!ended?` <button class="btn sm" data-link="${s.k}">${ic('copy',14)} קישור</button>`:''}</span></div>`).join('')}</div>
     ${Q.owner?'<textarea id="qUrl" class="mono" readonly hidden aria-label="קישורים להעתקה"></textarea>':''}
     ${names.map(branch).join('')}
-    ${Q.owner?`<div class="qsave">${ended?'':'<button class="btn sm" id="qAll">העתק את כל הקישורים</button>'}<button class="btn sm" id="qNew">משחק חדש</button>${ended?'':'<button class="btn primary" id="qEnd">סיים משחק</button>'}</div>`:''}`);
+    ${Q.owner?`<div class="qsave">${ended?'':'<button class="btn sm" id="qAll">העתק את כל הקישורים</button>'}<button class="btn sm" id="qNew">משחק חדש</button>${ended?`<button class="btn primary" id="qImport">${ic('tree')} הוסף לעץ המשפחתי</button>`:'<button class="btn primary" id="qEnd">סיים משחק</button>'}</div>`:''}`);
   Object.entries(typed).forEach(([k,v])=>{const i=$(`[data-i="${k}"]`,el);if(i)i.value=v});
   if(focus){const i=$(`[data-i="${focus}"]`,el);if(i)i.focus()}
   $$('details[data-k]',el).forEach(d=>d.ontoggle=()=>{d.open?Q.open.add(d.dataset.k):Q.open.delete(d.dataset.k)});
@@ -2642,10 +2643,91 @@ async function startRace(){
     else if(b.dataset.link!==undefined)ownerCopy(ownerLink(b.dataset.link));
     else if(b.id==='qAll')ownerCopy(sibs().map(s=>`${s.name}: ${ownerLink(s.k)}`).join('\n'));
     else if(b.id==='qNew')quizNew();
+    else if(b.id==='qImport')importDialog(raceFamilies(),'נלקח מה שמולא במשחק ולא סומן ✗. כדאי לוודא שההורים סימנו את הטעויות.');
     else if(b.id==='qEnd')confirmBox('לסיים את המשחק?','אחרי הסיום אי אפשר להוסיף עוד.','סיים',async()=>{try{await commit([wSet('games/'+Q.id,{revealed:true},true)]);await raceRefresh(true)}catch(err){console.warn('race',err);toast('לא הצלחתי לסיים.')}});
   };
   await racePull();raceDraw();
   Q.timer=setInterval(()=>{if(!document.hidden&&!modalEl)raceRefresh().catch(err=>console.warn('race',err))},5000);
+}
+
+/* import the game's answers into the family tree */
+function raceFamilies(){
+  const live=raceLive();
+  return sibs().map(s=>({name:s.name,kids:live.filter(e=>e.k===s.k&&e.field==='first').sort((a,b)=>a.u.localeCompare(b.u)).map(n=>{
+    const of=live.filter(e=>e.k===s.k&&e.kid===n.kid),get=f=>(of.find(e=>e.field===f)||{value:''}).value;
+    return{first:n.value,gender:get('gender')||'o',birth:get('birth'),place:get('place'),spouse:get('spouse'),grand:of.filter(e=>/^g/.test(e.field)&&e.field!=='gender').map(e=>e.value).join(', ')};
+  })}));
+}
+// מוסיף את הילדים, בני הזוג והנכדים לתוך people. מי שכבר רשום רק מושלם.
+function importFamilies(people,list){
+  const done={added:0,filled:0};
+  const kidsIn=id=>Object.values(people).filter(c=>c.parents.includes(id));
+  const spousesOf=p=>p.spouses.map(i=>people[i]).filter(Boolean);
+  // ממלא כרטיס ריק אם יש, ואחרת יוצר חדש
+  const place=(blank,data)=>{
+    done.added++;
+    if(blank){Object.assign(blank,data,{unknown:false,gender:data.gender!=='o'?data.gender:blank.gender});delete blank.ph;return blank}
+    const p=newPerson(data);people[p.id]=p;return p;
+  };
+  const addChildren=(parent,wanted)=>{
+    const mine=kidsIn(parent.id),known=mine.filter(c=>!c.unknown),blanks=mine.filter(c=>c.unknown);
+    const found=matchNames(known.map(c=>c.first),wanted.map(c=>c.first));
+    return wanted.map((c,i)=>{
+      if(found[i])return known[found[i].i];
+      const other=spousesOf(parent)[0];
+      const father=parent.gender==='m'?parent:other&&other.gender==='m'?other:null;
+      const data={first:c.first.trim(),last:father&&!father.unknown?father.last:'',gender:c.gender||'o'};
+      const blank=blanks.shift(),p=place(blank,data);
+      if(!blank)p.parents=other?[parent.id,other.id]:[parent.id];
+      return p;
+    });
+  };
+  list.forEach(({person,kids})=>{
+    const parent=people[person];if(!parent)return;
+    const wanted=kids.filter(c=>norm(c.first));
+    addChildren(parent,wanted).forEach((p,i)=>{
+      const c=wanted[i],before=JSON.stringify([p.gender,p.birth,p.place]);
+      if(p.gender==='o'&&(c.gender==='m'||c.gender==='f'))p.gender=c.gender;
+      if(!p.birth&&c.birth)p.birth=readDate(c.birth)||'';
+      if(!p.place&&c.place)p.place=c.place.trim();
+      if(JSON.stringify([p.gender,p.birth,p.place])!==before)done.filled++;
+      if(norm(c.spouse)&&!spousesOf(p).some(s=>!s.unknown&&nameScore(s.first,c.spouse)>0)){
+        const blank=spousesOf(p).find(s=>s.unknown),s=place(blank,{first:c.spouse.trim(),gender:oppG(p.gender)});
+        if(!blank)link2(p,s);
+      }
+      const grand=uniqNames(grandList(c.grand));
+      if(grand.length)addChildren(p,grand.map(first=>({first,gender:'o'})));
+    });
+  });
+  return done;
+}
+function importDialog(families,note){
+  closeQuiz();setTab('tree'); // יוצאים ממצב משחק כדי לעבוד על העץ האמיתי
+  if(S.demo){toast('זה עץ לדוגמה. פתח את האילן שלך.');return}
+  const withKids=families.filter(f=>f.kids.some(c=>norm(c.first)));
+  if(!withKids.length){toast('אין במשחק ילדים להוספה.');return}
+  const named=Object.values(P()).filter(p=>!p.unknown).sort((a,b)=>fullName(a).localeCompare(fullName(b),'he'));
+  const guess=name=>{
+    const full=named.find(p=>norm(`${p.first} ${p.last}`)===norm(name));if(full)return full.id;
+    const first=named.filter(p=>norm(p.first)===norm(name));return first.length===1?first[0].id:'';
+  };
+  const w=modal(`<div class="mh"><h2>הוספה לעץ המשפחתי</h2><button class="icon-btn" data-close aria-label="סגור">${ic('x')}</button></div>
+    <div class="mb"><p class="bnote">${esc(note)} בדוק שכל משתתף מחובר לאדם הנכון בעץ.</p>
+    <div id="qMap">${withKids.map((f,i)=>{const g=guess(f.name);return `<div class="field"><label for="qm${i}">${esc(f.name)} (${f.kids.filter(c=>norm(c.first)).length} ילדים)</label><select id="qm${i}" data-i="${i}"><option value="">לא להוסיף</option>${named.map(p=>`<option value="${p.id}" ${p.id===g?'selected':''}>${esc(fullName(p))}</option>`).join('')}</select></div>`}).join('')}</div>
+    <div class="hint" id="qSum"></div></div>
+    <div class="mf"><span class="grow"></span><button class="btn" data-close>ביטול</button><button class="btn primary" id="qDo">${ic('check')} הוסף לעץ</button></div>`,{fit:true,wide:true});
+  const chosen=()=>$$('#qMap select',w).filter(s=>s.value).map(s=>({person:s.value,kids:withKids[+s.dataset.i].kids}));
+  const sum=()=>{
+    const r=importFamilies(JSON.parse(JSON.stringify(P())),chosen());
+    $('#qSum',w).textContent=r.added||r.filled?`יתווספו ${r.added} אנשים${r.filled?`, ויושלמו פרטים ל־${r.filled}`:''}.`:'אין מה להוסיף: הכול כבר בעץ, או שלא נבחר אף אחד.';
+    $('#qDo',w).disabled=!(r.added||r.filled);
+  };
+  $('#qMap',w).onchange=sum;sum();
+  $('#qDo',w).onclick=()=>{
+    const before=JSON.stringify(payload()),r=importFamilies(P(),chosen());
+    closeModal();persist();renderAll();fitAll(true);
+    toast(`נוספו ${r.added} אנשים לעץ.`,{label:'ביטול',fn:()=>{const share=S.share;S=normalize(JSON.parse(before));S.share=share;sel=null;persist();renderAll()}});
+  };
 }
 
 /* owner */
@@ -2707,7 +2789,7 @@ async function ownerBoard(){
   const newGame=quizNew,copy=ownerCopy;
   const draw=()=>{
     const names=sibs();
-    if(Q.game.revealed){const el=quizPage(resultsHTML()+'<button class="btn" id="qNew">משחק חדש</button>');$('#qNew',el).onclick=newGame;return}
+    if(Q.game.revealed){const el=quizPage(resultsHTML()+`<div class="qsave"><button class="btn" id="qNew">משחק חדש</button><button class="btn primary" id="qImport">${ic('tree')} הוסף לעץ המשפחתי</button></div>`);$('#qNew',el).onclick=newGame;$('#qImport',el).onclick=()=>importDialog(sibs().map(s=>({name:s.name,kids:(Q.answers[s.k]||{})[s.k]||[]})),'נלקח רק מה שכל הורה כתב על ילדיו, לא הניחושים.');return}
     const el=quizPage(`<p>שלח לכל אח את הקישור האישי שלו. התשובות מוסתרות מכולם, גם ממך, עד שתלחץ על החשיפה.</p>
       <textarea id="qUrl" class="mono" readonly hidden aria-label="קישורים להעתקה"></textarea>
       <div class="qbox">${names.map(s=>{const pr=Q.progress[s.k];return `<div class="lnk"><span><b>${esc(s.name)}</b><br><small>${pr?`מילא/ה ${+pr.own||0} ילדים שלו/ה · ניחש/ה ${+pr.guessed||0}`:'עוד לא התחיל/ה'}</small></span><button class="btn sm" data-link="${s.k}">${ic('copy',14)} קישור</button></div>`}).join('')}</div>
