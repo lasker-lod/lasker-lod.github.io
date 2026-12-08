@@ -162,6 +162,8 @@ main{flex:1;position:relative;min-height:0}
 .rtree .rkid,.rtree .rnew{max-width:520px}
 div.qkid.rnew{margin-top:6px;flex-basis:100%}
 
+a.btn.wa{background:#128c4b;border-color:#128c4b;color:#fff;text-decoration:none}
+.lnk .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .zoomctl{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;gap:6px;z-index:10}
 .zoomctl .icon-btn{box-shadow:var(--shadow)}
 .legend{position:absolute;right:16px;top:14px;z-index:10;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px;color:var(--muted);box-shadow:var(--shadow);display:flex;gap:12px;align-items:center}
@@ -1646,6 +1648,9 @@ function activity(){
     return {at:w.e.at,by:w.pl.name,name:`${w.e.first||''} ${w.e.last||''}`.trim(),rel:`${roleName(role)} של ${ch?(ch.first||fullName(ch)):''}`}}).sort((a,b)=>b.at-a.at);
 }
 const ago=at=>{const s=Math.max(0,Math.round((Date.now()-at)/1000));return s<45?'עכשיו':s<3600?`לפני ${Math.round(s/60)} דק׳`:s<86400?`לפני ${Math.round(s/3600)} שע׳`:new Date(at).toLocaleDateString('he-IL')};
+// פותח את וואטסאפ עם ההודעה מוכנה, והמשתמש בוחר למי לשלוח
+const waBtn=text=>`<a class="btn sm wa" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">וואטסאפ</a>`;
+const waInvite=(name,title,url)=>waBtn(`שלום ${name}, זה הקישור האישי שלך ל${title}:\n${url}`);
 async function copyText(txt){
   try{await navigator.clipboard.writeText(txt);toast('הועתק.');return}catch{}
   const w=modal(`<div class="mh"><h2>העתק ידנית</h2></div><div class="mb"><textarea class="mono" id="cpbox" style="min-height:160px;direction:rtl;text-align:right">${esc(txt)}</textarea></div><div class="mf"><span class="grow"></span><button class="btn" data-close>סגור</button></div>`);
@@ -1867,7 +1872,7 @@ function setupForm(){
 }
 function renderBoard(){
   const b=$('#board');if(!b)return;
-  const head=`<button class="btn primary" data-act="quiz">${ic('users')} מי מכיר את האחיינים?</button><h3 class="bt">${ic('trophy',19)} משחק משפחתי</h3>`;
+  const head=`<button class="btn primary" data-act="quiz">${ic('users')} מי מכיר את האחיינים?</button><button class="btn primary" data-act="quiz" data-kind="cousins">${ic('users')} מי מכיר את בני הדודים?</button><h3 class="bt">${ic('trophy',19)} משחק משפחתי</h3>`;
   if(!G.db){b.innerHTML=head+(STANDALONE?'<p class="bnote">כדי להפעיל משחק צריך לחבר שרת Firebase חינמי. ההוראות בקובץ README.md.</p>':'<p class="bnote">המשחק פועל כשהעמוד פתוח ב־claude.ai ומחובר לחשבון.</p>');return}
   const c=G.cfg,live=gameLive(),owner=!!c&&c.ownerId===G.id;
   if(!c){
@@ -1887,10 +1892,10 @@ function renderBoard(){
     <button class="btn sm" data-act="g-name">${G.name?`שם: ${esc(G.name)} · שנה`:'בחר שם'}</button>${solo&&live?`<button class="btn sm" data-act="g-self">הפרטים שלי</button>`:''}`;
   if(owner&&STANDALONE&&G.room&&(c.roster||[]).length){
     const tk=rosterLinks();
-    h+=tk.length?`<h3 class="bt" style="font-size:16px">קישורים אישיים</h3>`+tk.map((t,i)=>`<div class="lnk"><span>${esc(t.name)}</span><button class="btn sm" data-act="g-copyn" data-i="${i}">${ic('copy',14)} קישור</button></div>`).join('')+`<button class="btn sm" data-act="g-copyall">העתק את כולם</button>`:'<p class="bnote">הקישורים האישיים נשמרו במכשיר שבו פתחת את המשחק.</p>';
+    h+=tk.length?`<h3 class="bt" style="font-size:16px">קישורים אישיים</h3>`+tk.map((t,i)=>`<div class="lnk"><span>${esc(t.name)}</span><span class="acts">${waInvite(t.name,'משחק המשפחתי',linkFor(t))}<button class="btn sm" data-act="g-copyn" data-i="${i}">${ic('copy',14)} קישור</button></span></div>`).join('')+`<button class="btn sm" data-act="g-copyall">העתק את כולם</button>`:'<p class="bnote">הקישורים האישיים נשמרו במכשיר שבו פתחת את המשחק.</p>';
   }else if(owner&&live&&STANDALONE&&G.room){
     const link=location.origin+location.pathname+'?room='+G.room;
-    h+=`<div class="field"><label for="gmLink">קישור למשתתפים</label><input type="text" id="gmLink" readonly value="${esc(link)}" style="direction:ltr"></div><button class="btn sm" data-act="g-copy">${ic('copy',16)} העתק קישור</button>`;
+    h+=`<div class="field"><label for="gmLink">קישור למשתתפים</label><input type="text" id="gmLink" readonly value="${esc(link)}" style="direction:ltr"></div><button class="btn sm" data-act="g-copy">${ic('copy',16)} העתק קישור</button>${waBtn('הקישור למשחק המשפחתי:\n'+link)}`;
   }
   if(owner){
     h+=live?`${solo?'':'<button class="btn sm" data-act="g-refresh">עדכן את העץ שבמשחק</button>'}<button class="btn danger sm" data-act="g-end">סיים משחק</button>`
@@ -2137,7 +2142,7 @@ document.addEventListener('click',e=>{
     case'home-create':showHome('create');break;
     case'home-back':showHome();break;
     case'home-open':hideHome();break;
-    case'quiz':openQuiz();break;
+    case'quiz':openQuiz(a.dataset.kind);break;
     case'setroot':S.rootId=id;S.isMe=true;persist();renderAll();toast('הנקודה שממנה העץ מתחיל עודכנה.');break;
     case'goto':gotoPerson(id);break;
     case'close-panel':select(null);break;
@@ -2438,7 +2443,7 @@ async function openShare(){
       <div class="field"><label for="shName">למי הקישור?</label><input type="text" id="shName" maxlength="40" placeholder="למשל: דודה רחל" autocomplete="off"></div>
       <div class="seg"><label><input type="radio" name="shRole" value="view" checked><span>צפייה בלבד</span></label><label><input type="radio" name="shRole" value="edit"><span>צפייה וכתיבה</span></label></div>
       <button class="btn primary" id="shAdd">${ic('plus')} צור קישור והעתק</button></div>
-    <div class="setrow"><div class="lbl">הקישורים שיצרת</div>${links.length?links.map((l,i)=>`<div class="lnk ${l.blocked?'off':''}"><span><b>${esc(l.name)}</b><br><small>${l.role==='edit'?'צפייה וכתיבה':'צפייה בלבד'}${l.blocked?' · חסום':''}</small></span><span class="acts">${l.blocked?'':`<button class="btn sm" data-copy="${i}">${ic('copy',14)} העתק</button>`}<button class="btn sm ${l.blocked?'':'danger'}" data-block="${i}">${l.blocked?'בטל חסימה':'חסום'}</button></span></div>`).join(''):'<p>עדיין אין קישורים.</p>'}</div>`;
+    <div class="setrow"><div class="lbl">הקישורים שיצרת</div>${links.length?links.map((l,i)=>`<div class="lnk ${l.blocked?'off':''}"><span><b>${esc(l.name)}</b><br><small>${l.role==='edit'?'צפייה וכתיבה':'צפייה בלבד'}${l.blocked?' · חסום':''}</small></span><span class="acts">${l.blocked?'':`${waBtn(`שלום ${l.name}, זה קישור לאילן המשפחתי שלנו:\n${linkUrl(l._id)}`)}<button class="btn sm" data-copy="${i}">${ic('copy',14)} העתק</button>`}<button class="btn sm ${l.blocked?'':'danger'}" data-block="${i}">${l.blocked?'בטל חסימה':'חסום'}</button></span></div>`).join(''):'<p>עדיין אין קישורים.</p>'}</div>`;
     const id=shareId(),run=fn=>async e=>{const b=e.currentTarget;b.disabled=true;try{await fn()}catch(err){fail(err);b.disabled=false}};
     $('#shAppr',body).onchange=run(async()=>{await commit([wSet('trees/'+id,{approval:$('#shAppr',body).checked},true)]);await load()});
     $('#shAdd',body).onclick=run(async()=>{
@@ -2481,7 +2486,27 @@ async function startGuest(id,token){
 /* ---------- quiz: who knows the nephews ---------- */
 // כל אח ממלא את הילדים שלו (זו האמת) ומנחש את הילדים של שאר האחים. הכול מוסתר בשרת עד החשיפה.
 const Q={id:'',token:'',k:'',owner:false,game:null,players:[],progress:{},mine:{},answers:null,timer:null,saveT:null,dirty:false,chain:Promise.resolve(),open:new Set()};
-const QKEY='shorashim.quiz';
+const QKEY='shorashim.quiz',CKEY='shorashim.cousins';
+// בבני דודים: sibs() הן המשפחות (הדודים), והמשתתפים הם הילדים שלהם. הבדיקה לפי העץ.
+const isCz=()=>Q.game?Q.game.mode==='cousins':Q.key===CKEY;
+const quizTitle=()=>isCz()?'מי מכיר את בני הדודים?':'מי מכיר את האחיינים?';
+const cousins=()=>(Q.game&&Array.isArray(Q.game.cousins)?Q.game.cousins:[]).map((c,i)=>({k:String(i),b:String(c&&c.b),name:str(c&&c.name,80)||'בן דוד '+(i+1)}));
+const players=()=>isCz()?cousins():sibs();
+const czTruth=k=>cleanKids(Q.game.truth&&Q.game.truth[k]).filter(c=>c.first);
+function treeTruth(people,pid){
+  const kids=id=>Object.values(people).filter(c=>c.parents.includes(id)&&!c.unknown&&c.first);
+  return kids(pid).slice(0,25).map(c=>({first:c.first,gender:c.gender,birth:toInput(c.birth),place:c.place||'',spouse:(c.spouses.map(i=>people[i]).find(x=>x&&!x.unknown&&x.first)||{}).first||'',grand:kids(c.id).map(g=>g.first).join(', ')}));
+}
+function czScores(){
+  return cousins().map(me=>{
+    let points=0,max=0,names=0;
+    sibs().forEach(s=>{if(s.k===me.b)return;
+      const g=gradeFamily(czTruth(s.k),(Q.answers[me.k]||{})[s.k]||[]);
+      points+=g.points;max+=g.max;names+=g.hits.filter(h=>h.name).length});
+    return{k:me.k,name:me.name,points,max,names,played:!!Q.answers[me.k]};
+  }).sort((a,b)=>b.points-a.points||b.names-a.names);
+}
+const hitSpans=g=>g.hits.map(h=>`<span class="${h.name?'yes':'no'}">${h.name===1?'✓':h.name?'½':'✗'} ${esc(h.c.first)}${h.name?[h.gender&&'מין',h.birth&&'תאריך',h.place&&'מקום',h.spouse&&(h.spouse<1?'חצי שם בן/בת זוג':'בן/בת זוג'),h.grand&&h.grand+' מהילדים שלהם'].filter(Boolean).map(x=>' +'+x).join(''):''}</span>`).join('')||'<span>לא ניחש/ה</span>';
 const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
 const sibs=()=>(Q.game&&Array.isArray(Q.game.siblings)?Q.game.siblings:[]).map((s,i)=>({k:String(i),name:str(s&&s.name,80)||'אח/ות '+(i+1)}));
 function cleanKids(a){
@@ -2546,28 +2571,31 @@ function quizScores(){
 
 function quizPage(html){
   const el=$('#quiz');el.hidden=false;
-  el.innerHTML=`<div class="qwrap"><div class="qtop"><h1>${ic('trophy',28)} מי מכיר את האחיינים?</h1>${Q.owner?`<button class="btn sm" data-q="close">${ic('x',16)} חזרה לאילן</button>`:''}</div>${html}</div>`;
+  el.innerHTML=`<div class="qwrap"><div class="qtop"><h1>${ic('trophy',28)} ${quizTitle()}</h1>${Q.owner?`<button class="btn sm" data-q="close">${ic('x',16)} חזרה לאילן</button>`:''}</div>${html}</div>`;
   const c=$('[data-q=close]',el);if(c)c.onclick=closeQuiz;
   return el;
 }
 function closeQuiz(){clearInterval(Q.timer);const el=$('#quiz');el.hidden=true;el.innerHTML='';el.onclick=el.oninput=el.onsubmit=null}
 const fam=c=>`${esc(c.first)}${c.gender==='m'?' (בן)':c.gender==='f'?' (בת)':''}${c.birth?' · '+esc(fmtDate(readDate(c.birth)||'')||c.birth):''}${c.place?' · '+esc(c.place):''}${c.spouse?' · בן/בת זוג: '+esc(c.spouse):''}${grandList(c.grand).length?' · ילדים: '+esc(grandList(c.grand).join(', ')):''}`;
 function resultsHTML(){
-  const sc=quizScores(),all=sibs(),top=sc[0]&&sc[0].points;
+  const sc=isCz()?czScores():quizScores(),all=sibs(),top=sc[0]&&sc[0].points;
   const winners=top?sc.filter(s=>s.points===top):[];
   return `${winners.length?`<div class="win">${ic('trophy',26)}<div>${winners.length>1?'תיקו בראש: ':''}<b>${winners.map(w=>esc(w.name)).join(', ')}</b> ${winners.length>1?'':'מכיר/ה הכי טוב'} · ${top} נקודות</div></div>`:'<p class="bnote">אף אחד לא צבר נקודות.</p>'}
   <div class="qbox">${sc.map((s,i)=>`<div class="lnk"><span><b>${i+1}. ${esc(s.name)}</b><br><small>${s.played?`${s.names} שמות נכונים`:'לא מילא/ה'}</small></span><b>${s.points} / ${s.max}</b></div>`).join('')}</div>
   <h2>הענפים של כולם</h2>
-  ${all.map(s=>{const truth=((Q.answers[s.k]||{})[s.k]||[]).filter(c=>c.first);
+  ${isCz()?all.map(s=>{const truth=czTruth(s.k),tried=cousins().filter(p=>p.b!==s.k&&((Q.answers[p.k]||{})[s.k]||[]).some(c=>c.first));
+    return `<details class="qbox"><summary>הילדים של ${esc(s.name)} (${truth.length})</summary>
+    <div class="qtruth">${truth.map(c=>`<div>${fam(c)}</div>`).join('')}</div>
+    ${tried.map(p=>{const g=gradeFamily(truth,Q.answers[p.k][s.k]);return `<div class="qguess"><b>${esc(p.name)}</b> · ${g.points}/${g.max}<div>${hitSpans(g)}</div></div>`}).join('')}</details>`}).join(''):all.map(s=>{const truth=((Q.answers[s.k]||{})[s.k]||[]).filter(c=>c.first);
     return `<details class="qbox"><summary>הילדים של ${esc(s.name)} (${truth.length})</summary>
     <div class="qtruth">${truth.length?truth.map(c=>`<div>${fam(c)}</div>`).join(''):`<div>${esc(s.name)} לא מילא/ה את הילדים, ולכן הענף הזה לא נספר.</div>`}</div>
     ${truth.length?all.filter(o=>o.k!==s.k).map(o=>{const g=gradeFamily(truth,(Q.answers[o.k]||{})[s.k]||[]);
-      return `<div class="qguess"><b>${esc(o.name)}</b> · ${g.points}/${g.max}<div>${g.hits.map(h=>`<span class="${h.name?'yes':'no'}">${h.name===1?'✓':h.name?'½':'✗'} ${esc(h.c.first)}${h.name?[h.gender&&'מין',h.birth&&'תאריך',h.place&&'מקום',h.spouse&&(h.spouse<1?'חצי שם בן/בת זוג':'בן/בת זוג'),h.grand&&h.grand+' מהילדים שלהם'].filter(Boolean).map(x=>' +'+x).join(''):''}</span>`).join('')||'<span>לא ניחש/ה</span>'}</div></div>`}).join(''):''}
+      return `<div class="qguess"><b>${esc(o.name)}</b> · ${g.points}/${g.max}<div>${hitSpans(g)}</div></div>`}).join(''):''}
     </details>`}).join('')}`;
 }
 async function loadAnswers(){
   const out={},docs=await listDocs(`games/${Q.id}/answers`);
-  docs.forEach(d=>{if(sibs().some(s=>s.k===d.k))out[d.k]=kidsMap(d.kids)});
+  docs.forEach(d=>{if(players().some(s=>s.k===d.k))out[d.k]=kidsMap(d.kids)});
   Q.answers=out;
 }
 
@@ -2581,16 +2609,16 @@ const kidRow=c=>`<div class="qkid">
   <input type="text" data-f="spouse" placeholder="נשוי/אה? שם בן/בת הזוג" maxlength="60" value="${esc(c.spouse)}" aria-label="שם בן או בת הזוג">
   <input type="text" data-f="grand" placeholder="הילדים שלהם: שמות עם פסיק ביניהם" maxlength="600" value="${esc(c.grand)}" aria-label="שמות הילדים שלהם"></div>`;
 function playerForm(){
-  const me=sibs().find(s=>s.k===Q.k),others=sibs().filter(s=>s.k!==Q.k);
+  const cz=isCz(),me=players().find(s=>s.k===Q.k),others=sibs().filter(s=>s.k!==(cz?me&&me.b:Q.k));
   const block=(s,own)=>{
     const list=Q.mine[s.k]||[],n=list.filter(c=>c.first).length;
     return `<details class="qbox ${own?'own':''}" data-k="${s.k}" ${own||Q.open.has(s.k)?'open':''}><summary>${own?'הילדים שלי':'הילדים של '+esc(s.name)} <small data-n>${n?n+' ילדים':''}</small></summary>
       <div class="qlist">${(list.length?list:[{first:'',gender:'o',birth:'',place:''}]).map(kidRow).join('')}</div>
       <button type="button" class="btn sm" data-q="add">${ic('plus',15)} עוד ילד</button></details>`;
   };
-  const el=quizPage(`<p>שלום <b>${esc(me?me.name:'')}</b>. מלא קודם את הילדים שלך, כי לפיהם יבדקו את האחרים. אחר כך נסה למלא את הילדים של כל אח. אף אחד לא רואה את מה שמילאת עד החשיפה.</p>
+  const el=quizPage(`<p>שלום <b>${esc(me?me.name:'')}</b>. ${cz?'נסה למלא את הילדים של כל דוד ודודה, כלומר את בני הדודים שלך.':'מלא קודם את הילדים שלך, כי לפיהם יבדקו את האחרים. אחר כך נסה למלא את הילדים של כל אח.'} אף אחד לא רואה את מה שמילאת עד החשיפה.</p>
     <p class="bnote">תאריך אפשר לכתוב לועזי (15/03/2010) או עברי (כ״ג סיון תש״ע).</p>
-    ${me?block(me,true):''}${others.map(s=>block(s,false)).join('')}
+    ${me&&!cz?block(me,true):''}${others.map(s=>block(s,false)).join('')}
     <div class="qsave"><span id="qState">נשמר אוטומטית</span><button class="btn primary" data-q="save">${ic('check')} שמירה</button></div>`);
   const collect=d=>{
     Q.mine[d.dataset.k]=$$('.qkid',d).map(r=>{const v=f=>$(`[data-f=${f}]`,r).value.trim();return{first:v('first'),gender:v('gender'),birth:v('birth'),place:v('place'),spouse:v('spouse'),grand:v('grand')}}).filter(c=>c.first||c.birth||c.place||c.spouse||c.grand);
@@ -2610,8 +2638,8 @@ function saveAnswers(){
   // שמירות בתור, כדי ששמירה ישנה לא תדרוס חדשה
   Q.chain=Q.chain.then(async()=>{
     const kids=JSON.parse(JSON.stringify(Q.mine));
-    const own=(kids[Q.k]||[]).filter(c=>c.first).length;
-    const guessed=Object.keys(kids).filter(k=>k!==Q.k).reduce((n,k)=>n+kids[k].filter(c=>c.first).length,0);
+    const cz=isCz(),own=cz?0:(kids[Q.k]||[]).filter(c=>c.first).length;
+    const guessed=Object.keys(kids).filter(k=>cz||k!==Q.k).reduce((n,k)=>n+kids[k].filter(c=>c.first).length,0);
     const state=t=>{const e=$('#qState');if(e)e.textContent=t};
     try{
       await commit([wSet(`games/${Q.id}/answers/${Q.token}`,{k:Q.k,kids,at:Date.now()}),wSet(`games/${Q.id}/progress/${Q.k}`,{own,guessed})]);
@@ -2721,7 +2749,7 @@ function raceDraw(){
   const win=ended&&sc[0]&&sc[0].n?`<div class="win">${ic('trophy',26)}<div><b>${sc.filter(s=>s.n===sc[0].n).map(s=>esc(s.name)).join(', ')}</b> · ${sc[0].n} נקודות</div></div>`:'';
   const asTree=Q.view==='tree';
   quizPage(`<p>${Q.owner?'מירוץ: כולם רואים מה שממלאים. אפשר לסמן ✗ על פרט לא נכון.':ended?'המשחק הסתיים.':`שלום <b>${esc(who(Q.k))}</b>. מלא כמה שיותר על ילדי האחים. כל פרט שווה נקודה, ורק הראשון שממלא אותו זוכה בה. בענף שלך סמן ✗ על מה שלא נכון.`}</p>
-    ${win}<div class="qbox rscore">${sc.map((s,i)=>`<div class="lnk"><span>${i+1}. ${esc(s.name)}</span><span><b>${s.n}</b>${Q.owner&&!ended?` <button class="btn sm" data-link="${s.k}">${ic('copy',14)} קישור</button>`:''}</span></div>`).join('')}</div>
+    ${win}<div class="qbox rscore">${sc.map((s,i)=>`<div class="lnk"><span>${i+1}. ${esc(s.name)}</span><span><b>${s.n}</b>${Q.owner&&!ended?` ${waInvite(s.name,'משחק "מי מכיר את האחיינים?"',ownerLink(s.k))} <button class="btn sm" data-link="${s.k}">${ic('copy',14)} קישור</button>`:''}</span></div>`).join('')}</div>
     ${Q.owner?'<textarea id="qUrl" class="mono" readonly hidden aria-label="קישורים להעתקה"></textarea>':''}
     <div class="rview"><button type="button" class="chipbtn" data-view="list" aria-pressed="${!asTree}">רשימה</button><button type="button" class="chipbtn" data-view="tree" aria-pressed="${asTree}">עץ</button></div>
     ${asTree?tree():names.map(branch).join('')}
@@ -2875,13 +2903,45 @@ async function ownerCopy(text){
   try{await navigator.clipboard.writeText(text);toast('הועתק.')}
   catch{const f=$('#qUrl');f.hidden=false;f.value=text;f.focus();f.select()}
 }
-const quizNew=()=>confirmBox('להתחיל משחק חדש?','לא תוכל לחזור מכאן למשחק הזה.','משחק חדש',()=>{try{localStorage.removeItem(QKEY)}catch{}closeQuiz();quizSetup()});
+const quizNew=()=>confirmBox('להתחיל משחק חדש?','לא תוכל לחזור מכאן למשחק הזה.','משחק חדש',()=>{try{localStorage.removeItem(Q.key)}catch{}closeQuiz();Q.game=null;isCz()?cousinSetup():quizSetup()});
 const parentsForQuiz=()=>Object.values(gameMode&&real?real.people:P()).filter(p=>!p.unknown);
-function openQuiz(){
-  if(!canShare()){modal(`<div class="mh"><h2>מי מכיר את האחיינים?</h2><button class="icon-btn" data-close aria-label="סגור">${ic('x')}</button></div><div class="mb"><p style="margin:0">כדי שכל אח ישחק מהמכשיר שלו, צריך לחבר שרת Firebase חינמי ולהעלות את האתר. ההוראות בקובץ README.md.</p></div>`);return}
-  const saved=lsGet(QKEY);
+function openQuiz(kind){
+  Q.key=kind==='cousins'?CKEY:QKEY;Q.game=null;
+  if(!canShare()){modal(`<div class="mh"><h2>${quizTitle()}</h2><button class="icon-btn" data-close aria-label="סגור">${ic('x')}</button></div><div class="mb"><p style="margin:0">כדי שכל אח ישחק מהמכשיר שלו, צריך לחבר שרת Firebase חינמי ולהעלות את האתר. ההוראות בקובץ README.md.</p></div>`);return}
+  const saved=lsGet(Q.key);
   if(saved&&ID_RE.test(saved.id||'')){Q.id=saved.id;Q.owner=true;ownerBoard();return}
-  quizSetup();
+  isCz()?cousinSetup():quizSetup();
+}
+function cousinSetup(){
+  const people=(gameMode&&real)?real.people:P();
+  if(S.demo){toast('זה עץ לדוגמה. צור אילן משלך כדי לשחק.');return}
+  const kidsOf=id=>Object.values(people).filter(c=>c.parents.includes(id)&&!c.unknown&&c.first);
+  const familiesOf=id=>kidsOf(id).filter(u=>kidsOf(u.id).length);
+  const count=id=>familiesOf(id).reduce((n,u)=>n+kidsOf(u.id).length,0);
+  const seen=new Set(),options=Object.values(people).filter(p=>{const f=familiesOf(p.id),key=f.map(c=>c.id).sort().join();if(p.unknown||f.length<2||seen.has(key))return false;seen.add(key);return true}).sort((a,b)=>count(b.id)-count(a.id));
+  if(!options.length){toast('צריך בעץ לפחות 2 אחים שיש להם ילדים. מלא את הנכדים בעץ ונסה שוב.');return}
+  const w=modal(`<div class="mh"><h2>משחק בני הדודים</h2><button class="icon-btn" data-close aria-label="סגור">${ic('x')}</button></div>
+    <div class="mb"><p class="bnote">הבדיקה היא לפי העץ שלך, לכן ודא שהוא מלא ונכון. כל משתתף ממלא את בני הדודים מהמשפחות האחרות, ואף אחד לא רואה עד החשיפה.</p>
+    <div class="field"><label for="cParent">הנכדים של מי משחקים?</label><select id="cParent">${options.map(p=>`<option value="${p.id}">${esc(fullName(p))} (${count(p.id)} בני דודים)</option>`).join('')}</select></div>
+    <div class="field"><label>המשתתפים <span id="cCount"></span></label><div id="qWho"></div></div></div>
+    <div class="mf"><span class="grow"></span><button class="btn" data-close>ביטול</button><button class="btn primary" id="cCreate">${ic('trophy')} צור משחק</button></div>`,{wide:true});
+  const sel0=$('#cParent',w);
+  const tally=()=>{$('#cCount',w).textContent=`(${$$('#qWho input:checked',w).length} נבחרו)`};
+  const draw=()=>{$('#qWho',w).innerHTML=familiesOf(sel0.value).map((u,b)=>kidsOf(u.id).map(c=>`<label class="check"><input type="checkbox" checked value="${c.id}" data-b="${b}"> ${esc(c.first)} <small>(${esc(u.first)})</small></label>`).join('')).join('');tally()};
+  sel0.onchange=draw;$('#qWho',w).onchange=tally;draw();
+  $('#cCreate',w).onclick=async e=>{
+    const siblings=familiesOf(sel0.value).map(u=>({name:fullName(u),pid:u.id}));
+    const list=$$('#qWho input:checked',w).map(i=>({name:fullName(people[i.value]),b:+i.dataset.b}));
+    if(list.length<2){toast('בחר לפחות 2 משתתפים.');return}
+    e.target.disabled=true;
+    try{
+      await authToken();
+      const id=rnd(20);
+      await commit([wSet('games/'+id,{owner:uidNow,revealed:false,mode:'cousins',siblings,cousins:list,at:Date.now()})]);
+      await commit(list.map((c,k)=>wSet(`games/${id}/players/${rnd(24)}`,{k:String(k)})));
+      lsSet(CKEY,{id});Q.id=id;Q.owner=true;closeModal();ownerBoard();
+    }catch(err){console.warn('quiz',err);toast('לא הצלחתי ליצור את המשחק. בדוק את החיבור.');e.target.disabled=false}
+  };
 }
 function quizSetup(){
   const people=(gameMode&&real)?real.people:P(),demo=S.demo;
@@ -2917,7 +2977,7 @@ function quizSetup(){
       const id=rnd(20),siblings=chosen.map(name=>({name}));
       await commit([wSet('games/'+id,{owner:uidNow,revealed:false,mode:$('input[name=qMode]:checked',w).value,siblings,at:Date.now()})]);
       await commit(chosen.map((c,k)=>wSet(`games/${id}/players/${rnd(24)}`,{k:String(k)})));
-      lsSet(QKEY,{id});Q.id=id;Q.owner=true;closeModal();ownerBoard();
+      lsSet(QKEY,{id});Q.key=QKEY;Q.game=null;Q.id=id;Q.owner=true;closeModal();ownerBoard();
     }catch(err){console.warn('quiz',err);toast('לא הצלחתי ליצור את המשחק. בדוק את הגדרות Firebase.');e.target.disabled=false}
   };
 }
@@ -2927,19 +2987,23 @@ async function ownerBoard(){
   const el0=$('#quiz');el0.onclick=el0.oninput=el0.onsubmit=null;
   const newGame=quizNew,copy=ownerCopy;
   const draw=()=>{
-    const names=sibs();
+    const names=players(),cz=isCz();
+    if(Q.game.revealed&&cz){const el=quizPage(resultsHTML()+'<div class="qsave"><button class="btn" id="qNew">משחק חדש</button></div>');$('#qNew',el).onclick=newGame;return}
     if(Q.game.revealed){const el=quizPage(resultsHTML()+`<div class="qsave"><button class="btn" id="qNew">משחק חדש</button><button class="btn primary" id="qImport">${ic('tree')} הוסף לעץ המשפחתי</button></div>`);$('#qNew',el).onclick=newGame;$('#qImport',el).onclick=()=>importDialog(sibs().map(s=>({name:s.name,kids:(Q.answers[s.k]||{})[s.k]||[]})),'נלקח רק מה שכל הורה כתב על ילדיו, לא הניחושים.');return}
-    const el=quizPage(`<p>שלח לכל אח את הקישור האישי שלו. התשובות מוסתרות מכולם, גם ממך, עד שתלחץ על החשיפה.</p>
+    const el=quizPage(`<p>שלח לכל משתתף את הקישור האישי שלו. התשובות מוסתרות מכולם, גם ממך, עד שתלחץ על החשיפה.</p>
       <textarea id="qUrl" class="mono" readonly hidden aria-label="קישורים להעתקה"></textarea>
-      <div class="qbox">${names.map(s=>{const pr=Q.progress[s.k];return `<div class="lnk"><span><b>${esc(s.name)}</b><br><small>${pr?`מילא/ה ${+pr.own||0} ילדים שלו/ה · ניחש/ה ${+pr.guessed||0}`:'עוד לא התחיל/ה'}</small></span><button class="btn sm" data-link="${s.k}">${ic('copy',14)} קישור</button></div>`}).join('')}</div>
+      <div class="qbox">${names.map(s=>{const pr=Q.progress[s.k];return `<div class="lnk"><span><b>${esc(s.name)}</b><br><small>${pr?`${cz?'':`מילא/ה ${+pr.own||0} ילדים שלו/ה · `}ניחש/ה ${+pr.guessed||0}`:'עוד לא התחיל/ה'}</small></span><span class="acts">${waInvite(s.name,`משחק "${quizTitle()}"`,ownerLink(s.k))}<button class="btn sm" data-link="${s.k}">${ic('copy',14)} קישור</button></span></div>`}).join('')}</div>
       <div class="qsave"><button class="btn sm" id="qAll">העתק את כל הקישורים</button><button class="btn sm" id="qNew">משחק חדש</button><button class="btn primary" id="qReveal">${ic('trophy')} חשוף הכול וחשב ניקוד</button></div>`);
     $$('[data-link]',el).forEach(b=>b.onclick=()=>copy(ownerLink(b.dataset.link)));
     $('#qAll',el).onclick=()=>copy(names.map(s=>`${s.name}: ${ownerLink(s.k)}`).join('\n'));
     $('#qNew',el).onclick=newGame;
     $('#qReveal',el).onclick=()=>{
-      const missing=names.filter(s=>!(Q.progress[s.k]&&+Q.progress[s.k].own)).map(s=>s.name);
-      confirmBox('לחשוף את כל התשובות?',`אחרי החשיפה אי אפשר להמשיך למלא ואי אפשר להסתיר שוב.${missing.length?` עדיין לא מילאו את הילדים שלהם: ${missing.join(', ')}. הענפים שלהם לא ייספרו.`:''}`,'חשוף',async()=>{
-        try{await commit([wSet('games/'+Q.id,{revealed:true},true)]);await load()}catch(e){console.warn('quiz',e);toast('החשיפה לא הצליחה. נסה שוב.')}
+      const missing=names.filter(s=>!(Q.progress[s.k]&&+Q.progress[s.k][cz?'guessed':'own'])).map(s=>s.name);
+      confirmBox('לחשוף את כל התשובות?',`אחרי החשיפה אי אפשר להמשיך למלא ואי אפשר להסתיר שוב.${missing.length?cz?` עדיין לא מילאו: ${missing.join(', ')}.`:` עדיין לא מילאו את הילדים שלהם: ${missing.join(', ')}. הענפים שלהם לא ייספרו.`:''}`,'חשוף',async()=>{
+        const change={revealed:true};
+        // האמת נכתבת לשרת רק ברגע החשיפה
+        if(cz){const people=gameMode&&real?real.people:P();change.truth={};sibs().forEach(s=>change.truth[s.k]=treeTruth(people,Q.game.siblings[+s.k].pid))}
+        try{await commit([wSet('games/'+Q.id,change,true)]);await load()}catch(e){console.warn('quiz',e);toast('החשיפה לא הצליחה. נסה שוב.')}
       });
     };
   };
